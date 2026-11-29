@@ -43,7 +43,7 @@ def main():
     assert button("Phân tích log").disabled
     app.radio(key="nav").set_value("Theo dõi").run()
     for view in ["Lịch sử phân tích", "Cảnh báo", "Tệp đã nhập", "Thống kê", "Tra cứu ATT&CK"]:
-        app.selectbox(key="monitor_view").set_value(view).run()
+        app.radio(key="monitor_view").set_value(view).run()
         clean()
     app.radio(key="nav").set_value("Phân tích").run()
     app.multiselect(key="scope_datasets").set_value(result["dataset_ids"]).run()
@@ -112,7 +112,7 @@ def main():
     print("PASS consolidated response plan, severity review, refreshed result, reports and audit")
 
     app.radio(key="nav").set_value("Theo dõi").run()
-    app.selectbox(key="monitor_view").set_value("Cảnh báo").run()
+    app.radio(key="monitor_view").set_value("Cảnh báo").run()
     selector = field(app.selectbox, "Xử lý cảnh báo")
     selector.select_index(next(i for i, label in enumerate(selector.options) if identifier[:8] in label)).run()
     assert field(app.selectbox, "Xử lý cảnh báo").value["investigation_id"] == identifier

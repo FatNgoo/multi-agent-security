@@ -16,7 +16,7 @@ def checked(response):
     return response.json()
 
 
-def verify_file(http, api, path, native_count=None):
+def verify_file(http, api, path, native_count=None, mode="offline"):
     def post_file(endpoint):
         with path.open("rb") as fh:
             return checked(http.post(f"{api}/api/v1/logs/{endpoint}", files={"file": (path.name, fh)},
@@ -34,18 +34,31 @@ def verify_file(http, api, path, native_count=None):
     assert int(page.headers["X-Total-Count"]) == preview["records"]
     evidence = checked(http.get(f"{api}/api/v1/evidence/{first['evidence_id']}", timeout=30))
     assert evidence["dataset_id"] == scope["dataset_id"] and evidence["raw"] == first["raw"]
-    result = checked(http.post(f"{api}/api/v1/investigate", json={**scope, "mode": "offline"}, timeout=240))
+    result = checked(http.post(f"{api}/api/v1/investigate", json={**scope, "mode": mode}, timeout=300))
     assert result["status"] == "completed" and result["coverage"]["matching_records"] == preview["records"]
-    assert result["timings"]["llm_calls"] == 0
+    calls = result["timings"]["llm_calls"]
+    assert result["mode"] == mode and (calls == 0 if mode == "offline" else calls > 0)
+    assessments = result["assessments"]
+    plan = result["response_plan"]
+    evidence_ids = {e["evidence_id"] for e in result["evidence"]}
+    citations = [ref for a in assessments for ref in (a.get("assessment") or {}).get("evidence_ids", [])]
+    citations.extend(ref for step in plan["steps"] for ref in step["evidence_ids"])
+    assert set(citations) <= evidence_ids
     return {"records": preview["records"], "sources": preview["source_counts"], "missing_timezone": preview["missing_timezone"],
             "sha256": preview["sha256"], "dataset_id": saved["dataset_id"], "investigation_id": result["investigation_id"],
             "reviewed": result["coverage"]["returned_records"], "findings": len(result["findings"]),
-            "route": result["route"], "severity": result["risk"]["severity"]}
+            "route": result["route"], "severity": result["risk"]["severity"], "mode": mode, "calls": calls,
+            "rules": sorted({f["rule_id"] for f in result["findings"]}), "plan_source": plan["source"],
+            "agents": {a["agent"]: a.get("error_code") or a["status"] for a in assessments},
+            "citations": len(set(citations)), "steps": len(plan["steps"]),
+            "passed": mode == "offline" or (plan["source"] == "ai" and bool(citations)
+                                            and all(a["status"] == "completed" for a in assessments))}
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--api-url", default=VERIFICATION_API)
+    parser.add_argument("--mode", choices=["offline", "deepseek"], default="offline")
     parser.add_argument("--directory", type=Path, default=Path(__file__).resolve().parents[2] / "testcase")
     parser.add_argument("--windows-counts", type=Path, help="JSON map of filenames to Get-WinEvent counts")
     parser.add_argument("--output", type=Path, default=ARTIFACTS / "downloaded-logs.json")
@@ -70,21 +83,21 @@ def main():
                                     f"type=bind,source={path},target=/capture.pcap,readonly", "--mount",
                                     f"type=bind,source={dest},target=/out", "-w", "/out", "zeek/zeek:lts",
                                     "zeek", "-C", "-r", "/capture.pcap", "LogAscii::use_json=T"], check=True, timeout=180)
-                    derived = {p.name: verify_file(http, args.api_url, p) for p in sorted(dest.glob("*.log"))
+                    derived = {p.name: verify_file(http, args.api_url, p, mode=args.mode) for p in sorted(dest.glob("*.log"))
                                if p.name in ("conn.log", "dns.log", "http.log")}
                     assert derived, "PCAP produced no supported Zeek logs"
-                    results[name] = {"zeek": derived}
+                    results[name] = {"zeek": derived, "passed": all(r["passed"] for r in derived.values())}
                 else:
                     native = counts[path.name] if args.windows_counts and path.suffix.lower() == ".evtx" else None
-                    results[name] = verify_file(http, args.api_url, path, native)
-                print("OK", name, flush=True)
+                    results[name] = verify_file(http, args.api_url, path, native, args.mode)
+                print("OK" if results[name]["passed"] else "INCOMPLETE", name, flush=True)
             except Exception as exc:
                 results[name] = {"error": str(exc)}
                 print("FAIL", name, exc, flush=True)
             args.output.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
         metrics = checked(http.get(f"{args.api_url}/api/v1/metrics", timeout=30))
         assert metrics["runtime"]["samples"] > 0
-    if any("error" in r for r in results.values()):
+    if not all(r.get("passed") for r in results.values()):
         raise SystemExit(1)
 
 

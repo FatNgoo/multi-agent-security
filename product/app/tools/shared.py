@@ -69,7 +69,7 @@ class SharedTools:
     def _dispatch(self, tool, **arguments):
         if tool == "query_events":
             source = arguments.get("source", "all")
-            if source not in {"all", "sysmon", "zeek_conn", "zeek_dns", "zeek_http", "windows_event", "web_access"}:
+            if source not in {"all", "sysmon", "zeek_conn", "zeek_dns", "zeek_http", "zeek_other", "windows_event", "web_access"}:
                 raise ValueError("Unsupported source filter")
             return [event for event in self.events() if source == "all" or event["source"] == source]
         if tool == "beacon_statistics":
@@ -117,19 +117,31 @@ class SharedTools:
         self.checkpoint()
         with SessionLocal() as db:
             base = select(Event, event_source).join(Dataset).where(*self.conditions())
-            total = db.scalar(select(func.count()).select_from(base.subquery()))
-            # Cap each source independently so a large endpoint dataset cannot hide network evidence.
             rows = []
-            sources = db.scalars(select(event_source).select_from(Event).join(Dataset).where(*self.conditions()).distinct()).all()
-            per_source = max(1, settings.max_records // max(1, len(sources)))
-            for source in sources:
+            counts = dict(db.execute(select(event_source, func.count()).select_from(Event).join(Dataset)
+                                     .where(*self.conditions()).group_by(event_source)).all())
+            total = sum(counts.values())
+            network_windows = {}
+            if {"sysmon", "zeek_conn"}.issubset(counts):
+                windows = select(event_source, func.min(Event.timestamp), func.max(Event.timestamp)).select_from(Event).join(Dataset).where(
+                    *self.conditions(), or_(and_(event_source == "sysmon", Event.event_id == 3), event_source == "zeek_conn")
+                ).group_by(event_source)
+                network_windows = {src: {"first": iso(first), "last": iso(last)} for src, first, last in db.execute(windows)}
+            # Small sources return their unused share to the remaining sources.
+            remaining = settings.max_records
+            limits = {}
+            for index, source in enumerate(sorted(counts, key=lambda s: (counts[s], s))):
+                limit = min(counts[source], remaining // (len(counts) - index))
+                remaining -= limit
+                limits[source] = limit
                 rows.extend(db.execute(base.where(event_source == source)
-                            .order_by(Event.timestamp, Event.id).limit(per_source)).all())
+                            .order_by(Event.timestamp, Event.id).limit(limit)).all())
             self.cache = sorted([serialize_event(e, source) for e, source in rows],
                                 key=lambda e: (e["timestamp"], e["evidence_id"]))
         self.coverage = {"matching_records": total, "returned_records": len(self.cache),
                          "truncated": total > len(self.cache), "record_limit": settings.max_records,
-                         "sampling": "earliest records per source", "per_source_limit": per_source}
+                         "network_windows": network_windows, "sampling": "earliest records per source",
+                         "per_source_limit": max(limits.values(), default=0), "source_limits": limits}
         return self.cache
 
     def beacons(self):

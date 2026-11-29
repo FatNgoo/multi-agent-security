@@ -10,3 +10,5 @@ __pycache__/
 /verification/logs/captures/*
 !/verification/logs/captures/.gitkeep
 /*.md
+/testcases/
+/docs/

@@ -46,26 +46,32 @@ def health():
             "worker_enabled": settings.worker_enabled, "knowledge_version": CORPUS_VERSION}
 
 
-LogSource = Literal["auto", "sysmon", "zeek_conn", "zeek_dns", "zeek_http", "windows_event", "web_access"]
+LogSource = Literal["auto", "sysmon", "zeek_conn", "zeek_dns", "zeek_http", "zeek_other", "zeek_combined", "windows_event", "web_access"]
+
+
+def matching_import(db, upload, source):
+    rows = db.execute(select(Dataset.id, Dataset.metadata_json)
+                      .where(Dataset.sha256 == upload.sha256, Dataset.source == source)
+                      .order_by(Dataset.created_at, Dataset.id))
+    return next((identifier for identifier, meta in rows if (meta or {}).get("field_map", {}) == upload.mapping), None)
 
 
 @app.post("/api/v1/logs/preview")
-def preview_log(file: UploadFile = File(...), source_type: LogSource = Form("auto")):
-    upload = LogImport(file, source_type)
+def preview_log(file: UploadFile = File(...), source_type: LogSource = Form("auto"), field_map: str = Form("")):
+    upload = LogImport(file, source_type, field_map)
     source, count, meta = upload.summarize()
     sha256 = upload.sha256
     with SessionLocal() as db:
-        duplicate = db.scalar(select(Dataset.id).where(Dataset.sha256 == sha256, Dataset.source == source)
-                              .order_by(Dataset.created_at, Dataset.id).limit(1))
+        duplicate = matching_import(db, upload, source)
     return {"filename": upload.filename, "source": source, "records": count, "sha256": sha256,
-            "source_counts": meta["source_counts"], "missing_timezone": meta["missing_timezone"],
+            "source_counts": meta["source_counts"], "missing_timezone": meta["missing_timezone"], "untimed_zeek": meta["untimed_zeek"],
             "start_time": meta["start_time"], "end_time": meta["end_time"], "duplicate_of": duplicate}
 
 
 @app.post("/api/v1/logs/upload", status_code=201)
 def upload_log(file: UploadFile = File(...), source_type: LogSource = Form("auto"),
-               reuse_existing: bool = Form(False)):
-    upload = LogImport(file, source_type)
+               reuse_existing: bool = Form(False), field_map: str = Form("")):
+    upload = LogImport(file, source_type, field_map)
     source_type, count, metadata = upload.summarize()
     filename, sha256 = upload.filename, upload.sha256
     identifier = str(uuid4())
@@ -75,8 +81,7 @@ def upload_log(file: UploadFile = File(...), source_type: LogSource = Form("auto
                 db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": int(sha256[:15], 16)})
             else:
                 db.execute(text("BEGIN IMMEDIATE"))
-        duplicate = db.scalar(select(Dataset.id).where(Dataset.sha256 == sha256, Dataset.source == source_type)
-                              .order_by(Dataset.created_at, Dataset.id).limit(1))
+        duplicate = matching_import(db, upload, source_type)
         if reuse_existing and duplicate:
             return {"dataset_id": duplicate, "filename": filename, "source": source_type, "status": "reused",
                     "imported_records": 0, "sha256": sha256, "metadata": metadata}
@@ -182,9 +187,19 @@ def enqueue(request: InvestigationRequest):
 def history(response: Response, limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
     with SessionLocal() as db:
         response.headers["X-Total-Count"] = str(db.scalar(select(func.count()).select_from(Investigation)))
-        rows = db.scalars(select(Investigation).order_by(Investigation.created_at.desc()).offset(offset).limit(limit)).all()
-        return [{"investigation_id": j.id, "status": j.status, "progress": j.progress, "created_at": iso(j.created_at),
-                 "severity": j.result["risk"]["severity"] if j.result else None, "scope": j.request} for j in rows]
+        rows = db.scalars(select(Investigation).order_by(Investigation.created_at.desc(), Investigation.id)
+                          .offset(offset).limit(limit).execution_options(yield_per=1))
+        jobs, primary_ids = [], []
+        for job in rows:
+            scope = job.request or {}
+            primary_ids.append(scope.get("dataset_id") or next(iter(scope.get("dataset_ids") or []), None))
+            jobs.append({"investigation_id": job.id, "status": job.status, "progress": job.progress,
+                         "created_at": iso(job.created_at), "severity": job.result.get("risk", {}).get("severity") if job.result else None,
+                         "scope": scope})
+        filenames = dict(db.execute(select(Dataset.id, Dataset.filename).where(Dataset.id.in_(set(primary_ids)))).all())
+        for job, dataset_id in zip(jobs, primary_ids):
+            job["filename"] = filenames.get(dataset_id)
+        return jobs
 
 
 @app.get("/api/v1/investigations/{identifier}")
@@ -297,7 +312,7 @@ def knowledge(query: str = Query("persistence c2", max_length=200)):
 
 
 @app.get("/api/v1/overview")
-def dashboard_overview(source: Literal["all", "sysmon", "zeek_conn", "zeek_dns", "zeek_http", "windows_event", "web_access"] = "all",
+def dashboard_overview(source: Literal["all", "sysmon", "zeek_conn", "zeek_dns", "zeek_http", "zeek_other", "zeek_combined", "windows_event", "web_access"] = "all",
                        hours: int = Query(0, ge=0, le=8760)):
     with SessionLocal() as db:
         return overview(db, source, hours)

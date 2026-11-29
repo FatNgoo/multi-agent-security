@@ -15,6 +15,10 @@ class ProviderOutputError(ValueError):
     pass
 
 
+class EvidenceReferenceError(ProviderOutputError):
+    pass
+
+
 def available_calls(tools, role):
     reserve = getattr(tools, 'reserved_llm_calls', 0) if role != 'response' else 0
     return settings.max_llm_calls - reserve - tools.llm_calls
@@ -106,7 +110,13 @@ def diagnostics(exc):
         code, message = 'output_truncated', 'AI đã dùng hết giới hạn token trước khi trả lời đủ; tăng MAX_OUTPUT_TOKENS hoặc giảm phạm vi.'
     elif isinstance(exc, ProviderOutputError) and 'blocked' in str(exc):
         code, message = 'content_blocked', 'Provider đã chặn phản hồi; không có nhận định AI hợp lệ cho bước này.'
-    elif isinstance(exc, (ProviderOutputError, ValidationError, ValueError)):
+    elif isinstance(exc, EvidenceReferenceError):
+        code, message = 'invalid_reference', 'AI đã dẫn mã bằng chứng bị thiếu hoặc nằm ngoài dữ liệu được cung cấp.'
+    elif isinstance(exc, ProviderOutputError) and 'empty' in str(exc):
+        code, message = 'empty_output', 'AI đã trả về nội dung trống.'
+    elif isinstance(exc, ValidationError):
+        code, message = 'invalid_structure', 'Câu trả lời AI chưa đúng cấu trúc yêu cầu.'
+    elif isinstance(exc, (ProviderOutputError, ValueError)):
         code, message = 'invalid_output', 'Phản hồi AI rỗng, bị cắt, sai cấu trúc hoặc có tham chiếu bằng chứng không hợp lệ.'
     elif status == 400:
         code, message = 'invalid_request', 'Model không chấp nhận tham số yêu cầu; kiểm tra cấu hình provider.'

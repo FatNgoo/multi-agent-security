@@ -9,9 +9,10 @@ import streamlit as st
 
 
 SOURCE_NAMES = {"sysmon": "Sysmon · Endpoint", "zeek_conn": "Zeek · Kết nối",
-                "zeek_dns": "Zeek · DNS", "zeek_http": "Zeek · HTTP", "windows_event": "Windows Event Log", "web_access": "Web access"}
+                "zeek_dns": "Zeek · DNS", "zeek_http": "Zeek · HTTP", "windows_event": "Windows Event Log", "web_access": "Web access",
+                "zeek_other": "Zeek · Bổ trợ", "zeek_combined": "Zeek · Tệp tổng hợp"}
 SOURCE_COLORS = {"sysmon": "#1474b8", "zeek_conn": "#008c83", "zeek_dns": "#8055ae", "zeek_http": "#b57516",
-                 "windows_event": "#546b83", "web_access": "#9c4978"}
+                 "windows_event": "#546b83", "web_access": "#9c4978", "zeek_other": "#686844", "zeek_combined": "#505060"}
 EVENT_NAMES = {1: "Tạo tiến trình", 3: "Kết nối mạng", 11: "Tạo tệp", 12: "Tạo hoặc xóa khóa",
                13: "Ghi giá trị registry", 14: "Đổi tên registry", 22: "Truy vấn DNS"}
 LEVELS = [("critical", "Nghiêm trọng", "#bd3945"), ("high", "Cao", "#b76104"),

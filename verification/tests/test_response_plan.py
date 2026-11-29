@@ -84,6 +84,17 @@ def test_ai_response_is_grounded_and_accounts_for_usage(monkeypatch):
     assert tools.tokens == {'prompt': 20, 'completion': 30}
 
 
+def test_no_findings_with_events_still_receives_grounded_verification_plan(monkeypatch):
+    calls = fake_client(monkeypatch, valid_plan())
+    tools = ResponseTools()
+    plan = response_agent.propose_response([], [], {}, tools, 'gemini')
+    assert plan['source'] == 'ai' and plan['steps'][0]['evidence_ids'] == ['real-id']
+    assert len(calls) == 1
+    tools.events = lambda: []
+    plan = response_agent.propose_response([], [], {}, tools, 'gemini')
+    assert plan['status'] == 'insufficient_evidence' and len(calls) == 1
+
+
 @pytest.mark.parametrize('content', [valid_plan('invented-id'), '{}', 'not JSON'])
 def test_invalid_ai_response_falls_back_without_losing_actions(monkeypatch, content):
     fake_client(monkeypatch, content)

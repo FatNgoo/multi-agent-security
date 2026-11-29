@@ -72,6 +72,7 @@ class InvestigationResponse(BaseModel):
     mode: str
     host: str | None
     summary: str
+    flow_matches: list[dict[str, Any]] = Field(default_factory=list)
     evidence: list[Evidence]
     tool_trace: list[str]
     warning: str | None = None

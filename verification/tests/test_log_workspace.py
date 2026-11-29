@@ -152,3 +152,86 @@ def test_metrics_uses_job_and_alert_times_with_binary_data_in_evidence(client):
     metrics = client.get("/api/v1/metrics").json()
     assert metrics["runtime"] == {"samples": 1, "p50_ms": 12.345, "p95_ms": 12.345}
     assert metrics["detection_to_alert"] == {"samples": 1, "p50_ms": 2.5, "p95_ms": 2.5}
+
+def test_combined_otrf_zeek_preserves_line_and_resolves_per_event_source(client):
+    connection = {"@proc": "zeek", "@stream": "conn", "ts": 100, "uid": "A",
+                  "id_orig_h": "192.0.2.1", "id_orig_p": 12000, "id_resp_h": "192.0.2.2", "id_resp_p": 443, "proto": "tcp"}
+    script = {"@proc": "zeek", "@stream": "loaded_scripts", "name": "test"}
+    other = {"@proc": "zeek", "@stream": "ssl", "ts": 101, "uid": "A"}
+    def files(rows):
+        return {"file": ("combined_zeek.log", "\n".join(map(json.dumps, rows)))}
+    batch = files([script, connection, other])
+    preview = client.post("/api/v1/logs/preview", files=batch).json()
+    assert preview["untimed_zeek"] == 1 and preview["source"] == "zeek_combined"
+    assert preview["source_counts"] == {"zeek_conn": 1, "zeek_other": 1}
+    assert client.post("/api/v1/logs/upload", files=batch, data={"source_type": preview["source"]}).status_code == 201
+    event = client.get("/api/v1/overview", params={"source": "zeek_conn"}).json()["recent"][0]
+    detail = client.get("/api/v1/evidence/" + event["evidence_id"]).json()
+    assert detail["record_index"] == 2 and detail["normalized"]["dest_port"] == 443
+    assert detail["raw"]["id_orig_h"] == connection["id_orig_h"]
+    assert client.post("/api/v1/logs/upload", files=files([script])).status_code == 422
+    assert client.post("/api/v1/logs/upload", files=files([other, {**connection, "id_orig_p": -1}])).status_code == 422
+    assert len(client.get("/api/v1/datasets").json()) == 1
+
+
+def test_flow_match_requires_full_directional_tuple_and_utc_tolerance():
+    from app.tools.correlation import match_observations
+    n = {"source_ip": "192.0.2.10", "source_port": 1234, "dest_ip": "192.0.2.20", "dest_port": 443, "protocol": "tcp"}
+    endpoint = {"evidence_id": "E", "source": "sysmon", "event_id": 3, "timestamp": "2020-01-01T01:00:00+01:00", "normalized": n}
+    flow = {**endpoint, "source": "zeek_conn", "evidence_id": "Z", "timestamp": "2020-01-01T00:00:02+00:00"}
+    assert match_observations([endpoint, flow]) == [{"endpoint_id": "E", "flow_id": "Z", "skew_ms": 2000, "candidates": 1}]
+    assert not match_observations([endpoint, {**flow, "timestamp": "2020-01-01T00:00:02.001+00:00"}])
+    assert not match_observations([endpoint, {**flow, "normalized": {**n, "source_port": 1235}}])
+
+
+def test_flat_sysmon_json_array_upload_and_invalid_element(client):
+    row = {"Computer": "LAB", "EventID": 11, "UtcTime": "2026-11-28 10:00:02.110",
+           "ProcessGuid": "{test}", "TargetFilename": "example.txt"}
+    files = {"file": ("export.json", json.dumps([row], indent=2))}
+    preview = client.post("/api/v1/logs/preview", files=files).json()
+    assert preview["source"] == "sysmon" and preview["records"] == 1
+    assert preview["start_time"].startswith("2026-11-28T10:00:02.110")
+    assert client.post("/api/v1/logs/upload", files=files, data={"source_type": "sysmon"}).status_code == 201
+    invalid = {"file": ("other.json", json.dumps([row, {"x": 1}]))}
+    response = client.post("/api/v1/logs/upload", files=invalid)
+    assert response.status_code == 422 and "số 2" in response.json()["detail"]
+    assert len(client.get("/api/v1/datasets").json()) == 1
+
+
+def test_supplemental_zeek_formats(client):
+    tls = {"ts": 100, "uid": "C1", "id.orig_h": "192.0.2.1", "id.resp_h": "192.0.2.2",
+           "server_name": "lab.example", "version": "TLSv13"}
+    for ext, body in [("ndjson", json.dumps(tls)), ("json", json.dumps([tls], indent=2)),
+                      ("log", "#path\tcustom\n#fields\tts\tvalue\n#types\ttime\tstring\n100\tsample")]:
+        files = {"file": (f"capture.{ext}", body)}
+        preview = client.post("/api/v1/logs/preview", files=files).json()
+        assert preview["source"] == "zeek_other" and preview["records"] == 1
+        assert client.post("/api/v1/logs/upload", files=files).status_code == 201
+    bad = {"file": ("invalid.json", json.dumps({**tls, "id.orig_p": -1}))}
+    assert client.post("/api/v1/logs/upload", files=bad).status_code == 422
+
+
+def test_mapped_import_preserves_source_and_mapping_identity(client):
+    row = {"device": {"name": "A", "alias": "B"}, "time": "2026-01-01 00:00:00", "code": 3}
+    files = {"file": ("custom.json", json.dumps([row]))}
+    def save(path):
+        mapping = {"Computer": path, "UtcTime": "time", "EventID": "code"}
+        return client.post("/api/v1/logs/upload", files=files, data={
+            "field_map": json.dumps(mapping), "source_type": "sysmon", "reuse_existing": "true"})
+    first = save("device.name").json()
+    assert first["metadata"]["hosts"] == ["A"]
+    assert save("device.name").json()["status"] == "reused"
+    second = save("device.alias").json()
+    assert second["dataset_id"] != first["dataset_id"] and second["metadata"]["hosts"] == ["B"]
+    assert save("unknown").status_code == 422
+
+
+def test_windows_jsonl_with_eventdata_and_explicit_provider(client):
+    row = {"Provider": "Microsoft-Windows-Sysmon", "EventID": 3, "Computer": "LAB",
+           "TimeCreated": "2026-11-20T00:00:13Z", "EventData": {"DestinationIp": "192.0.2.1"}}
+    files = {"file": ("events.jsonl", json.dumps(row))}
+    saved = client.post("/api/v1/logs/upload", files=files).json()
+    assert saved["source"] == "sysmon" and saved["metadata"]["ips"] == ["192.0.2.1"]
+    event = client.get("/api/v1/events", params={"dataset_id": saved["dataset_id"],
+                       "start_time": row["TimeCreated"], "end_time": row["TimeCreated"]}).json()[0]
+    assert event["raw"] == row and event["normalized"]["dest_ip"] == "192.0.2.1"

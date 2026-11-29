@@ -10,6 +10,9 @@ from app.db.models import Alert, Dataset, Event, event_source
 def overview(db, source, hours):
     filters = [] if source == "all" else [event_source == source]
 
+    if source == "zeek_combined":
+        filters = [Dataset.source == source]
+
     def query(*cols):
         return select(*cols).select_from(Event).join(Dataset).where(*filters)
 

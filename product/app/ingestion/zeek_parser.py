@@ -32,30 +32,48 @@ def _typed(value: str, kind: str, unset: str, empty: str, set_separator: str):
     return _unescape(value)
 
 
+def stream_source(name):
+    return "zeek_" + name if name in ("conn", "dns", "http") else "zeek_other"
+
+
 def identify_zeek_source(row: dict) -> str | None:
     if "_path" in row:
-        return f"zeek_{row['_path']}"
+        return stream_source(row["_path"])
     for source, fields in (("dns", ("query", "qtype_name", "rcode_name")),
                            ("http", ("method", "uri", "status_code")),
                            ("conn", ("conn_state", "orig_bytes", "resp_bytes", "history"))):
         if any(field in row for field in fields):
             return "zeek_" + source
+    base = {"ts", "uid", "id.orig_h", "id.resp_h"}
+    if base <= row.keys() and row.keys() - base - {"id.orig_p", "id.resp_p", "proto"}:
+        return "zeek_other"
     return None
 
 
-def _normalize(raw: dict, source: str) -> dict:
+def _normalize(raw: dict, source: str, stream=None) -> dict:
     ts = raw.get("ts")
     if isinstance(ts, bool) or not isinstance(ts, (float, int)) or not math.isfinite(ts):
         raise ValueError("ts must be a finite Unix timestamp")
     uid = raw.get("uid")
-    if not isinstance(uid, str) or not uid or len(uid) > 128:
+    supplemental = source == "zeek_other"
+    if (uid is not None or not supplemental) and (not isinstance(uid, str) or not uid or len(uid) > 128):
         raise ValueError("uid must be a nonempty string up to 128 characters")
     normalized = {"zeek_uid": uid, "timestamp": datetime.fromtimestamp(ts, timezone.utc),
                   "event_type": source.removeprefix("zeek_")}
+    if supplemental:
+        normalized["event_type"] = stream or raw.get("_path") or (
+            "tls" if any(k in raw for k in ("ja3", "ja3s", "server_name", "cipher")) else "other")
+        for key in ("server_name", "version", "validation_status", "ja3", "ja3s"):
+            if key in raw:
+                normalized[key] = raw[key]
     for src, dest in (("id.orig_h", "source_ip"), ("id.resp_h", "dest_ip")):
+        if supplemental and raw.get(src) is None:
+            continue
         normalized[dest] = str(ip_address(raw[src]))
     for src, dest in (("id.orig_p", "source_port"), ("id.resp_p", "dest_port")):
         port = raw.get(src)
+        if supplemental and port is None:
+            continue
         if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
             raise ValueError(f"{src} must be a port between 0 and 65535")
         normalized[dest] = port
@@ -75,7 +93,7 @@ def _normalize(raw: dict, source: str) -> dict:
 
 
 def parse_zeek(data: bytes, source: str) -> list[tuple[int, dict, dict]]:
-    if source not in {"zeek_conn", "zeek_dns", "zeek_http"}:
+    if source not in {"zeek_conn", "zeek_dns", "zeek_http", "zeek_other"}:
         raise ValueError("Unsupported Zeek log type")
     try:
         text = data.decode("utf-8-sig")
@@ -84,6 +102,7 @@ def parse_zeek(data: bytes, source: str) -> list[tuple[int, dict, dict]]:
     rows = []
     separator, set_separator, unset, empty = "\t", ",", "-", "(empty)"
     fields, types = [], []
+    stream = None
     json_mode = text.lstrip().startswith("{")
     for line_no, line in enumerate(text.splitlines(), 1):
         if not line.strip():
@@ -106,8 +125,10 @@ def parse_zeek(data: bytes, source: str) -> list[tuple[int, dict, dict]]:
                     empty = value
                 elif key == "#set_separator":
                     set_separator = value
-                elif key == "#path" and value != source.removeprefix("zeek_"):
-                    raise ValueError("#path differs from selected source")
+                elif key == "#path":
+                    if stream_source(value) != source:
+                        raise ValueError("#path differs from selected source")
+                    stream = value
                 continue
             if json_mode:
                 raw = json.loads(line)
@@ -125,7 +146,10 @@ def parse_zeek(data: bytes, source: str) -> list[tuple[int, dict, dict]]:
                     raise ValueError("column count differs from #fields")
                 raw = {key: _typed(value, kind, unset, empty, set_separator)
                        for key, kind, value in zip(fields, types, values)}
-            normalized = _normalize(raw, source)
+            if source == "zeek_other" and not (stream or identify_zeek_source(raw) == source or
+                                                {"ts", "uid", "id.orig_h", "id.resp_h"} <= raw.keys()):
+                raise ValueError("expected Zeek _path or connection identifiers")
+            normalized = _normalize(raw, source, stream)
             # Preserve the exact data line alongside decoded structured fields.
             rows.append((line_no, normalized, {**raw, "_raw_line": line}))
         except (ValueError, TypeError, KeyError, OverflowError, OSError) as exc:
@@ -133,3 +157,41 @@ def parse_zeek(data: bytes, source: str) -> list[tuple[int, dict, dict]]:
     if not rows:
         raise ValueError("File contains no Zeek records")
     return rows
+
+
+def otrf_zeek_rows(stream, stats):
+    """OTRF tags each JSON record with its stream, including in combined files."""
+    for index, line in enumerate(stream, 1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line.decode("utf-8-sig"))
+            if not isinstance(row, dict) or row.get("@proc") != "zeek" or not isinstance(row.get("@stream"), str):
+                raise ValueError("expected @proc=zeek and @stream")
+            json.dumps(row, allow_nan=False)
+            kind = row["@stream"]
+            if kind == "loaded_scripts" and row.get("ts") is None:
+                stats["untimed_zeek"] += 1
+                continue
+            if kind in ("conn", "dns", "http"):
+                fields = row.copy()
+                for key in ("orig_h", "orig_p", "resp_h", "resp_p"):
+                    if "id_" + key in fields:
+                        if "id." + key in fields and fields["id." + key] != fields["id_" + key]:
+                            raise ValueError(f"conflicting address fields for {key}")
+                        fields["id." + key] = fields["id_" + key]
+                source = "zeek_" + kind
+                norm = _normalize(fields, source)
+                ts = norm.pop("timestamp")
+                desc = f"{kind} · {norm['source_ip']}:{norm['source_port']} → {norm['dest_ip']}:{norm['dest_port']}"
+            else:
+                value = row.get("ts")
+                if type(value) not in (int, float) or not math.isfinite(value):
+                    raise ValueError("expected finite Unix ts")
+                ts = datetime.fromtimestamp(value, timezone.utc)
+                source = "zeek_other"
+                norm = {"event_type": kind, "zeek_uid": row.get("uid")}
+                desc = f"Zeek · {kind}"
+            yield index, ts, "", 0, desc[:2000], norm, {**row, "_raw_line": line.decode("utf-8-sig").rstrip("\r\n")}, source
+        except (ValueError, TypeError, KeyError, OverflowError, OSError) as exc:
+            raise ValueError(f"Zeek OTRF, dòng {index}: {exc}") from exc

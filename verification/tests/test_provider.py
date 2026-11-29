@@ -54,3 +54,33 @@ def test_provider_tool_scope_and_reference_validation(monkeypatch):
 
     assert run_with_reference("real-id")["status"] == "completed"
     assert run_with_reference("invented-id")["status"] == "unavailable"
+
+
+def test_c2_repairs_unknown_id_and_accepts_scoped_id_visible_in_statistics(monkeypatch):
+    tools = FakeTools()
+    tools.tokens = {"prompt": 0, "completion": 0}
+    events = [{"evidence_id": f"event-{i}", "source": "zeek_conn"} for i in range(26)]
+    tools.run = lambda *args: events
+    context = {"beacon_statistics": [{"evidence_ids": ["event-25"]}]}
+    calls = []
+
+    def reply(client, budget, role, mode, **options):
+        calls.append(options)
+        prompt = json.loads(options["messages"][1]["content"])
+        assert "event-25" not in [e["evidence_id"] for e in prompt["scoped_evidence"]]
+        assert "event-25" in prompt["investigation_context"]["beacon_statistics"][0]["evidence_ids"]
+        if len(calls) == 2:
+            assert "response_format" in options
+        reference = "outside-scope" if len(calls) == 1 else "event-25"
+        content = json.dumps({"text": "Xác minh kết nối", "evidence_ids": [reference]})
+        message = SimpleNamespace(content=content, tool_calls=None,
+                                  model_dump=lambda **kw: {"role": "assistant", "content": content})
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+    from contextlib import nullcontext
+    monkeypatch.setattr(settings, "deepseek_api_key", "mock")
+    monkeypatch.setattr(specialists, "OpenAI", lambda **kw: nullcontext())
+    monkeypatch.setattr(specialists, "completion", reply)
+    result = specialists.interpret("c2", tools, "deepseek", context)
+    assert len(calls) == 2 and result["status"] == "completed"
+    assert result["assessment"]["evidence_ids"] == ["event-25"]

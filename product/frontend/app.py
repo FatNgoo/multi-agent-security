@@ -336,6 +336,24 @@ def relationships_view(result):
 
 
 def evidence_view(result):
+    windows = result.get("coverage", {}).get("network_windows", {})
+    if windows:
+        with st.expander("Khoảng thu kết nối theo nguồn (UTC)"):
+            st.table([{"Nguồn": SOURCE_NAMES[src], "Bắt đầu": w["first"], "Kết thúc": w["last"]} for src, w in windows.items()])
+    if result.get("flow_matches"):
+        matches = result["flow_matches"]
+        with st.expander(f"Đối chiếu Sysmon và Zeek · {len(matches)} sự kiện mạng khớp"):
+            st.caption("Cùng IP/cổng hai đầu, giao thức và lệch tối đa 2 giây trong tập bằng chứng trả về. Nếu có nhiều ứng viên, bảng hiển thị bản ghi gần nhất.")
+            by_id = {e["evidence_id"]: e for e in result["evidence"]}
+            rows = []
+            for pair in matches:
+                endpoint = by_id[pair["endpoint_id"]]
+                flow = by_id[pair["flow_id"]]["normalized"]
+                rows.append({"Máy": endpoint["host"], "Thời gian UTC": endpoint["timestamp"],
+                             "IP đích": flow["dest_ip"], "Cổng đích": flow["dest_port"], "Zeek UID": flow.get("zeek_uid"),
+                             "Lệch (ms)": pair["skew_ms"], "Ứng viên": pair["candidates"],
+                             "ID Sysmon": pair["endpoint_id"], "ID Zeek": pair["flow_id"]})
+            st.dataframe(rows, hide_index=True, width="stretch")
     left, right = st.columns([2, 1])
     search = left.text_input("Tìm bằng chứng", placeholder="Tên tiến trình, IP, registry, evidence ID…", key="evidence_search")
     sources = right.multiselect("Nguồn log", SOURCES, default=SOURCES, format_func=SOURCE_NAMES.get, key="evidence_sources")
@@ -428,8 +446,14 @@ def results_view(result):
     host = scope.get("host") or scope.get("ip") or f"{len(result.get('dataset_ids') or [result.get('dataset_id')])} tệp log"
     st.markdown(f'<div class="result-heading"><h2>{esc(host)}</h2><span>Mức ưu tiên {badge(severity)}</span></div>', unsafe_allow_html=True)
     st.caption(f"{len(evidence)} bản ghi · {stamp(scope.get('start_time'), True)} → {stamp(scope.get('end_time'), True)} UTC")
+    coverage = result.get("coverage") or {}
     for warning in result.get("warnings", []):
-        if warning != "OFFLINE: deterministic investigation; no LLM was called.":
+        if warning == "Evidence coverage is partial: record limit reached. Narrow the time window or datasets." and isinstance(coverage.get("matching_records"), int):
+            used = coverage.get("returned_records", len(evidence))
+            st.info(f"Đã phân tích {used:,} trong {coverage['matching_records']:,} bản ghi thuộc phạm vi. Chọn khoảng thời gian ngắn hơn để xem kỹ từng sự kiện.")
+        elif warning == "AI response: insufficient_evidence":
+            st.info("Lượt phân tích này chưa có đủ bằng chứng cho bước đề xuất biện pháp.")
+        elif warning != "OFFLINE: deterministic investigation; no LLM was called.":
             st.warning(WARNINGS.get(warning, warning))
     tabs = st.tabs(["Nhận định", "Bằng chứng", "Báo cáo"])
     with tabs[0]:
@@ -469,14 +493,18 @@ def results_view(result):
 
 
 def job_rows(jobs):
-    return [{"Tạo lúc (UTC)": stamp(j.get("created_at"), True), "Đối tượng": j.get("scope", {}).get("host") or j.get("scope", {}).get("ip") or "Toàn phạm vi",
-             "Trạng thái": STATUS.get(j["status"], j["status"]), "Mức nguy hiểm": LEVELS.get(j.get("severity"), "—"),
-             "Mã điều tra": j["investigation_id"][:8]} for j in jobs]
-
-
-def job_label(job):
-    scope = job.get("scope", {})
-    return f"{stamp(job.get('created_at'), True)} · {scope.get('host') or scope.get('ip') or 'Toàn phạm vi'} · {STATUS.get(job['status'], job['status'])} · {job['investigation_id'][:8]}"
+    rows = []
+    for job in jobs:
+        scope = job.get("scope") or {}
+        count = len(scope.get("dataset_ids") or [])
+        name = job.get("filename") or scope.get("host") or scope.get("ip") or "Phạm vi đã lưu"
+        if count > 1:
+            name += f" (+{count - 1} tệp)"
+        rows.append({"Tệp phân tích": name, "Trạng thái": STATUS.get(job["status"], job["status"]),
+                     "Chế độ": {"deepseek": "DeepSeek", "gemini": "Gemini", "offline": "Offline"}.get(scope.get("mode"), "Mặc định"),
+                     "Mức ưu tiên": LEVELS.get(job.get("severity"), "—"),
+                     "Tạo lúc (UTC)": stamp(job.get("created_at"), True), "Mã điều tra": job["investigation_id"][:8]})
+    return rows
 
 
 def metrics_view():
@@ -496,10 +524,10 @@ def analyze_import(ids):
 
 
 def datasets_page():
-    section("Tệp đã nhập")
+    section("Kho log")
     items = api("GET", "/api/v1/datasets", params={"limit": 101, "offset": st.session_state.get("datasets_page", 0) * 100}) or []
     left, right = st.columns([2, 1])
-    query = left.text_input("Tìm dataset", placeholder="Tên tệp, host, IP…")
+    query = left.text_input("Tìm tệp", placeholder="Tên tệp, host, IP…")
     source_filter = right.selectbox("Lọc theo nguồn", ["all"] + SOURCES, format_func=lambda s: "Tất cả nguồn" if s == "all" else SOURCE_NAMES[s])
     datasets = [d for d in items[:100] if (source_filter == "all" or d["source"] == source_filter or
                 source_filter in d.get("metadata", {}).get("source_counts", {})) and
@@ -515,7 +543,7 @@ def datasets_page():
             st.caption(f"Dataset ID: {d['dataset_id']} · SHA-256: {d.get('sha256', '—')}")
             st.json(meta, expanded=1)
     else:
-        empty("Chưa có dataset phù hợp", "Nhập log mới hoặc thay đổi bộ lọc.", "▤")
+        st.caption("Không có tệp phù hợp.")
     pagination("datasets_page", len(items) > 100)
 
 
@@ -672,7 +700,7 @@ def alerts_page():
                         st.session_state.notice = "Đã cập nhật trạng thái cảnh báo."
                         st.rerun()
         with right:
-            section("Đối chiếu trước khi xử lý")
+            section("Chi tiết cảnh báo")
             st.caption(f"Phát hiện: {stamp(item.get('detected_at'))}\n\nTạo cảnh báo: {stamp(item.get('alert_created_at'))}")
             st.button("Mở kết quả điều tra →", type="primary", on_click=open_job, args=(item["investigation_id"], "Phân tích"), width="stretch")
             with st.expander("Lịch sử trạng thái"):
@@ -681,26 +709,29 @@ def alerts_page():
                 else:
                     st.caption("Chưa có thay đổi trạng thái.")
     else:
-        empty("Không có cảnh báo phù hợp", "Thử thay đổi bộ lọc hoặc chạy điều tra trên dữ liệu đã nhập.", "△")
+        st.caption("Chưa có cảnh báo phù hợp.")
     pagination("alerts_page", len(items) > 100)
 
 
 def history_page():
+    section("Nhật ký điều tra")
     items = api("GET", "/api/v1/investigations", params={"limit": 51, "offset": st.session_state.get("history_page", 0) * 50}) or []
     if not items and not st.session_state.get("history_page"):
         st.info("Chưa có lượt phân tích nào.")
         return
     a, b = st.columns([2, 1])
-    query = a.text_input("Tìm cuộc điều tra", placeholder="Host, IP hoặc mã điều tra…")
+    query = a.text_input("Tìm cuộc điều tra", placeholder="Tên tệp, host, IP hoặc mã điều tra…")
     state = b.selectbox("Trạng thái điều tra", ["all", "completed", "running", "queued", "failed", "cancelled"], format_func=lambda s: "Tất cả trạng thái" if s == "all" else STATUS[s])
     jobs = [j for j in items[:50] if (state == "all" or j["status"] == state) and query.casefold() in json.dumps(j, ensure_ascii=False).casefold()]
     if jobs:
-        st.dataframe(job_rows(jobs), hide_index=True, width="stretch")
-        left, right = st.columns([3, 1], vertical_alignment="bottom")
-        job = left.selectbox("Chọn cuộc điều tra", jobs, format_func=job_label)
-        right.button("Mở kết quả →", type="primary", on_click=open_job, args=(job["investigation_id"], "Phân tích"), width="stretch")
+        table = st.dataframe(job_rows(jobs), hide_index=True, width="stretch", height=min(445, 38 + 35 * len(jobs)),
+                             on_select="rerun", selection_mode="single-row", key="history_table_" + str(hash(tuple(j["investigation_id"] for j in jobs))))
+        selected = table.selection.rows
+        chosen = jobs[selected[0]] if selected else None
+        st.button("Mở cuộc điều tra", icon=":material/open_in_new:", disabled=chosen is None, on_click=open_job,
+                  args=(chosen["investigation_id"] if chosen else None, "Phân tích"))
     else:
-        empty("Không tìm thấy cuộc điều tra", "Thử thay đổi bộ lọc hoặc tạo một cuộc điều tra mới.", "◷")
+        st.caption("Không có lượt phân tích phù hợp.")
     pagination("history_page", len(items) > 50)
 
 
@@ -753,15 +784,27 @@ elif page == "Phân tích":
         st.title("Phân tích Persistence & C2")
     investigation_page()
 else:
-    view = st.selectbox("Nội dung", ["Lịch sử phân tích", "Cảnh báo", "Tệp đã nhập", "Thống kê", "Tra cứu ATT&CK"], key="monitor_view")
-    st.title(view)
+    st.title("Theo dõi")
+    view = st.radio("Nội dung", ["Lịch sử phân tích", "Cảnh báo", "Tệp đã nhập", "Thống kê", "Tra cứu ATT&CK"],
+                    key="monitor_view", horizontal=True, label_visibility="collapsed")
     if view == "Lịch sử phân tích":
-        history_page()
-    elif view == "Cảnh báo":
-        alerts_page()
-    elif view == "Tệp đã nhập":
-        datasets_page()
-    elif view == "Thống kê":
-        metrics_view()
-    else:
-        knowledge_page(api("GET", "/health", timeout=5))
+        metrics = api("GET", "/api/v1/metrics")
+        if metrics:
+            statuses = metrics["investigations"]
+            with st.container(key="monitor_counts"):
+                columns = st.columns(3)
+                for column, (label, number) in zip(columns, [
+                    ("Chờ phân tích", statuses.get("queued", 0)), ("Đang chạy", statuses.get("running", 0)),
+                    ("Hoàn thành", statuses.get("completed", 0))]):
+                    column.metric(label, f"{number:,}", border=True)
+    with st.container(border=True, key="monitor_content"):
+        if view == "Lịch sử phân tích":
+            history_page()
+        elif view == "Cảnh báo":
+            alerts_page()
+        elif view == "Tệp đã nhập":
+            datasets_page()
+        elif view == "Thống kê":
+            metrics_view()
+        else:
+            knowledge_page(api("GET", "/health", timeout=5))

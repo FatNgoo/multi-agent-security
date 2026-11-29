@@ -11,6 +11,7 @@ from app.common import iso, utcnow, utc
 from app.db.database import SessionLocal
 from app.db.models import Dataset, Investigation, Finding, Alert
 from app.schemas.investigation import InvestigationRequest
+from app.tools.correlation import match_observations
 from app.tools.shared import SharedTools, BudgetExceeded, Cancelled
 from app.services.workflow import investigation_graph
 
@@ -89,6 +90,12 @@ def run_claimed_job(identifier, owner):
             warnings.append("Nguồn này dùng để tra bằng chứng. Các luật Persistence/C2 hiện áp dụng cho Sysmon và Zeek.")
         if not events:
             warnings.append("Insufficient evidence: no records match the requested scope.")
+        windows = tools.coverage.get("network_windows", {})
+        if "sysmon" in windows and "zeek_conn" in windows:
+            latest_start = max(datetime.fromisoformat(w["first"]) for w in windows.values())
+            earliest_end = min(datetime.fromisoformat(w["last"]) for w in windows.values())
+            if (latest_start - earliest_end).total_seconds() > 2:
+                warnings.append("Khoảng thu Sysmon Event ID 3 và Zeek conn cách nhau hơn 2 giây. Xem thời gian UTC trong tab Bằng chứng.")
         if tools.coverage["truncated"]:
             warnings.append("Evidence coverage is partial: record limit reached. Narrow the time window or datasets.")
         if len(state["relationships"]) >= 500:
@@ -104,7 +111,7 @@ def run_claimed_job(identifier, owner):
             "dataset_id": request.dataset_id or request.dataset_ids[0], "dataset_ids": request.dataset_ids,
             "host": request.host, "scope": request.model_dump(mode="json"), "mode": mode,
             "strategy": request.strategy, "summary": f"{len(findings)} findings from {len(events)} scoped records. Overall triage: {state['risk']['severity']}.",
-            "evidence": events, "findings": findings, "relationships": state["relationships"],
+            "evidence": events, "flow_matches": match_observations(events), "findings": findings, "relationships": state["relationships"],
             "risk": state["risk"], "assessments": state["assessments"], "plan": state["plan"],
             "process_tree": state["process_tree"],
             "response_plan": state["response_plan"],

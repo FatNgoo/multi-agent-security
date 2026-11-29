@@ -5,7 +5,8 @@ from openai import OpenAI
 from app.config import settings
 from app.schemas.domain import Assessment
 from app.tools.shared import BudgetExceeded, Cancelled
-from app.agents.provider_runtime import available_calls, completion, decode_json, diagnostics, output_format, ProviderBudgetError
+from app.agents.provider_runtime import (available_calls, completion, decode_json, diagnostics, output_format,
+                                         EvidenceReferenceError, ProviderBudgetError, ProviderOutputError)
 from pydantic import ValidationError
 
 logger = logging.getLogger(__name__)
@@ -88,21 +89,25 @@ def interpret(role, tools, mode, context=None):
             "A deleted file or registry value may reflect cleanup. A matching process and flow establishes an association only. "
             "Write the assessment and limitations in Vietnamese. "
             "Cite only evidence_ids received from tools. Your assessment is an analyst-review hypothesis.")},
-        {"role": "user", "content": json.dumps({"scope": tools.request.model_dump(mode="json"), "role": role,
-                                                 "investigation_context": _compact(context or {})}, ensure_ascii=False)},
     ]
     seen = set()
     try:
-        payload = _compact(prioritized_events(tools.run(role, "query_events"), context or {}, role))
+        events = tools.run(role, "query_events")
+        scope_ids = {event["evidence_id"] for event in events}
+        payload = _compact(prioritized_events(events, context or {}, role))
         while isinstance(payload, list) and len(json.dumps(payload)) > 16000 and len(payload) > 1:
             payload = payload[:max(1, len(payload) // 2)]
-        seen.update(_references(payload))
+        displayed_context = _compact(context or {})
+        # Aggregates can contain hundreds of UUIDs. Give each statistic representative references.
+        for stat in displayed_context.get("beacon_statistics", []):
+            stat["evidence_ids"] = stat.get("evidence_ids", [])[:2]
+        seen.update(scope_ids & (_references(payload) | _references(displayed_context)))
         if not seen:
             return {"agent": role, "status": "insufficient_evidence", "assessment": None,
                     "error_message": "Không có bằng chứng trong phạm vi để AI nhận định."}
-        messages[1]["content"] = json.dumps({"scope": tools.request.model_dump(mode="json"), "role": role,
-                                             "investigation_context": _compact(context or {}),
-                                             "scoped_evidence": payload, "coverage": tools.coverage}, ensure_ascii=False)
+        messages.append({"role": "user", "content": json.dumps({
+            "scope": tools.request.model_dump(mode="json"), "role": role, "investigation_context": displayed_context,
+            "scoped_evidence": payload, "coverage": tools.coverage}, ensure_ascii=False)})
         full_evidence = tools.coverage.get('returned_records', len(payload)) <= len(payload)
         needs_format_repair = False
         with OpenAI(api_key=key, base_url=getattr(settings, f"{mode}_base_url"), max_retries=0,
@@ -125,14 +130,15 @@ def interpret(role, tools, mode, context=None):
                 if not message.tool_calls:
                     try:
                         parsed = decode_json(message.content, Assessment)
-                    except ValidationError:
-                        if final or iteration == settings.max_agent_iterations - 1:
+                        if not parsed.evidence_ids or not set(parsed.evidence_ids) <= seen:
+                            raise EvidenceReferenceError("Unknown or missing assessment evidence ID")
+                    except (ValidationError, ProviderOutputError):
+                        if (iteration == settings.max_agent_iterations - 1 or available_calls(tools, role) <= 0
+                                or sum(tools.tokens.values()) >= settings.max_llm_tokens):
                             raise
                         needs_format_repair = True
-                        messages.append({"role": "user", "content": "The previous output was not valid assessment JSON. Return only the required JSON object; limitations must be an array of strings."})
+                        messages.append({"role": "user", "content": "Correct the assessment JSON. Include text, limitations (array of strings), and evidence_ids. Use only exact evidence IDs from this list that support your statement: " + json.dumps(sorted(seen))})
                         continue
-                    if not parsed.evidence_ids or not set(parsed.evidence_ids) <= seen:
-                        raise ValueError("Assessment evidence references failed validation")
                     return {"agent": role, "status": "completed", "classification": "hypothesis", "assessment": parsed.model_dump()}
                 for call in message.tool_calls:
                     tools.checkpoint()
@@ -146,7 +152,7 @@ def interpret(role, tools, mode, context=None):
                         payload = payload[:max(1, len(payload) // 2)]
                         if len(payload) == 1:
                             break
-                    seen.update(_references(payload))
+                    seen.update(scope_ids & _references(payload))
                     messages.append({"role": "tool", "tool_call_id": call.id,
                                      "content": json.dumps({"data": payload, "coverage": tools.coverage, "presentation_limit": 25}, ensure_ascii=False)})
         return {"agent": role, "status": "iteration_limit", "assessment": None}

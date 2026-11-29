@@ -1,0 +1,17 @@
+{
+  "counts": {
+    "sysmon": 7625,
+    "conn": 5686,
+    "dns": 1270,
+    "http": 616,
+    "ssl": 3800
+  },
+  "seed": 42,
+  "synthetic": true,
+  "hosts": {
+    "WIN-01.lab.test": "10.10.20.11",
+    "WIN-02.lab.test": "10.10.20.12",
+    "WIN-03.lab.test": "10.10.20.13",
+    "WIN-04.lab.test": "10.10.20.14"
+  }
+}
