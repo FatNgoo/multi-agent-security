@@ -26,6 +26,8 @@ def main():
         assert connection.scalar(text("SELECT process_guid FROM events WHERE id='original-evidence'")) == "LAB-GUID"
         assert connection.scalar(text("SELECT source_ip FROM events WHERE id='original-evidence'")) == "192.0.2.10"
         assert connection.scalar(text("SELECT count(*) FROM schema_migrations")) == 1
+        assert connection.scalar(text("SELECT count(*) FROM knowledge_snapshot_members")) == 0
+        assert connection.scalar(text("SELECT count(*) FROM knowledge_active")) == 0
         connection.execute(text('SET LOCAL search_path TO public'))
         connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
     print("PASS PostgreSQL legacy migration, backfill, evidence preservation and idempotence")

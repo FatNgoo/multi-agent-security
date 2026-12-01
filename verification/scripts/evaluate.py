@@ -75,6 +75,7 @@ def main():
     parser.add_argument("--mode", choices=["offline", "gemini", "deepseek"], default="offline")
     parser.add_argument("--case", choices=(*BASE_CASES, *LAB_CASES), action="append", help="Run only the named scenario (repeatable)")
     parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--knowledge-db", type=Path, help="Copy only knowledge tables from a verification SQLite snapshot into the temporary DB")
     parser.add_argument("--output", default=str(ARTIFACTS / "evaluation.json"))
     args = parser.parse_args()
     if args.runs < 1:
@@ -88,6 +89,20 @@ def main():
     from app.config import settings
     from app.tools.attack import CORPUS_VERSION
     from app.services.risk import RUBRIC_VERSION
+    if args.knowledge_db:
+        from sqlalchemy import create_engine, select
+        from app.db.database import Base, engine, init_db
+        if not args.knowledge_db.is_file():
+            parser.error("--knowledge-db must be an existing verification SQLite file")
+        init_db()
+        source = create_engine("sqlite:///" + args.knowledge_db.resolve().as_posix())
+        with source.connect() as reader, engine.begin() as writer:
+            for table in Base.metadata.sorted_tables:
+                if table.name.startswith("knowledge_"):
+                    rows = reader.execute(select(table)).mappings().all()
+                    if rows:
+                        writer.execute(table.insert(), [dict(row) for row in rows])
+        source.dispose()
     logging.getLogger("httpx2").setLevel(logging.WARNING)
     logging.getLogger("app.tools.shared").setLevel(logging.WARNING)
     rows = []

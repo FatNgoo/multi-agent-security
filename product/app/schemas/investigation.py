@@ -91,3 +91,4 @@ class InvestigationResponse(BaseModel):
     warnings: list[str]
     timings: dict[str, Any]
     response_plan: dict[str, Any] | None = None
+    knowledge: dict[str, Any] | None = None

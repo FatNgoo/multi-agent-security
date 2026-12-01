@@ -222,6 +222,8 @@ def findings_view(result):
         with st.expander("Lý do đánh giá & thông tin kỹ thuật"):
             st.write(item["severity_reason"])
             st.caption(f"{item['agent']} · {item['rule_id']} · {item['classification']}")
+            for mapping in item.get("knowledge_mapping", []):
+                st.caption(f"{mapping['native_id']} · {mapping['provenance']['source_revision']} · {mapping['provenance']['locator']}")
         related = [e for e in result.get("evidence", []) if e["evidence_id"] in item.get("evidence_ids", [])]
         section(f"Bằng chứng hỗ trợ · {len(related)}")
         event_table(related, "finding_evidence", 245)
@@ -277,6 +279,8 @@ def recommendations_view(result):
         with st.expander("Kiểm tra kết quả và đối chiếu bằng chứng"):
             for step in steps:
                 st.markdown(f"**{step['title']}**")
+                if step.get("knowledge_ref_ids"):
+                    st.caption("Mã nguồn tri thức · " + ", ".join(step["knowledge_ref_ids"]))
                 st.write(step.get("verification", ""))
                 for ref in dict.fromkeys(step.get("evidence_ids", [])):
                     event = evidence.get(ref, {})
@@ -392,6 +396,8 @@ def activity_view(result):
         state = item.get("status", "unknown")
         with st.expander(f"{item.get('agent', 'Agent')} · {'Luật offline' if state == 'offline' else STATUS.get(state, state)}"):
             assessment = item.get("assessment") or {}
+            if assessment.get("knowledge_ref_ids"):
+                st.caption("Mã nguồn tri thức · " + ", ".join(assessment["knowledge_ref_ids"]))
             st.write(assessment.get("text") or item.get("error_message") or item.get("error") or "Không có nhận định bổ sung từ mô hình.")
             st.caption("Nhận định của mô hình là giả thuyết; cần đối chiếu với bằng chứng.")
             for limitation in assessment.get("limitations", []):
@@ -411,6 +417,8 @@ def activity_view(result):
 
 
 def reports_view(result):
+    import knowledge_ui
+    knowledge_ui.report_view(result)
     identifier = result["investigation_id"]
     section("Xuất kết quả điều tra", "Báo cáo giữ nguyên bằng chứng, giới hạn kết luận và các đánh giá đã lưu.")
     left, right = st.columns(2)
@@ -785,7 +793,7 @@ elif page == "Phân tích":
     investigation_page()
 else:
     st.title("Theo dõi")
-    view = st.radio("Nội dung", ["Lịch sử phân tích", "Cảnh báo", "Tệp đã nhập", "Thống kê", "Tra cứu ATT&CK"],
+    view = st.radio("Nội dung", ["Lịch sử phân tích", "Cảnh báo", "Tệp đã nhập", "Thống kê", "Tra cứu ATT&CK", "Kho tri thức/RAG"],
                     key="monitor_view", horizontal=True, label_visibility="collapsed")
     if view == "Lịch sử phân tích":
         metrics = api("GET", "/api/v1/metrics")
@@ -807,4 +815,8 @@ else:
         elif view == "Thống kê":
             metrics_view()
         else:
-            knowledge_page(api("GET", "/health", timeout=5))
+            if view == "Kho tri thức/RAG":
+                import knowledge_ui
+                knowledge_ui.search_page(api)
+            else:
+                knowledge_page(api("GET", "/health", timeout=5))

@@ -21,6 +21,7 @@ from app.services.overview import overview
 from app.tools.shared import SharedTools, serialize_event
 from app.services.risk import SEVERITY_ORDER
 from app.tools.attack import lookup, CORPUS_VERSION
+from app.rag.api import router as knowledge_router
 
 configure_logging()
 
@@ -35,6 +36,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Persistence and C2 Investigation", version="1.0.0", lifespan=lifespan)
+app.include_router(knowledge_router)
 
 
 @app.get("/health")

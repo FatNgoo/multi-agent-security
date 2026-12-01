@@ -45,6 +45,11 @@ def report(state):
     for item in state["findings"]:
         item["attack"] = [record for technique in item["technique_ids"]
                           for record in lookup(technique) if record["technique_id"] == technique]
+        cfg = tools.knowledge.config
+        if cfg["enabled"] and cfg.get("snapshot_id"):
+            from app.rag.repository import document
+            item["knowledge_mapping"] = [doc for technique in item["technique_ids"]
+                if (doc := document(cfg["snapshot_id"], "mitre_enterprise:" + technique))]
     return {}
 
 

@@ -5,6 +5,29 @@ from pathlib import Path
 
 
 class Settings(BaseSettings):
+    rag_enabled: bool = False
+    rag_mode: Literal["legacy", "bm25", "dense", "hybrid", "hybrid_rerank"] = "hybrid"
+    rag_prefetch_enabled: bool = True
+    rag_legacy_tool_enabled: bool = True
+    rag_knowledge_dir: Path = Path("knowledge-data")
+    rag_qdrant_url: str = "http://qdrant:6333"
+    rag_embedding_model: str = "BAAI/bge-m3"
+    rag_embedding_revision: str = "5617a9f61b028005a4858fdac845db406aefb181"
+    rag_embedding_device: Literal["cpu"] = "cpu"
+    rag_embedding_batch_size: int = Field(8, ge=1, le=64)
+    rag_model_cache: Path = Path("model-cache")
+    rag_rerank_enabled: bool = False
+    rag_rerank_model: str = "BAAI/bge-reranker-v2-m3"
+    rag_rerank_revision: str = ""
+    rag_bm25_top_k: int = Field(20, ge=1, le=100)
+    rag_dense_top_k: int = Field(20, ge=1, le=100)
+    rag_top_k: int = Field(5, ge=1, le=20)
+    rag_rrf_k: int = Field(60, ge=1, le=200)
+    rag_max_context_tokens: int = Field(2500, ge=1, le=4000)
+    rag_max_chunks: int = Field(5, ge=1, le=10)
+    rag_max_searches_per_job: int = Field(8, ge=0, le=32)
+    rag_search_timeout_seconds: float = Field(5, gt=0, le=60)
+    rag_allow_network_fetch: bool = False
     deployment_environment: Literal["product", "verification", "development"] = "development"
     agent_mode: str = "offline"
     gemini_api_key: str = ""

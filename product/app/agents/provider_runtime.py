@@ -19,6 +19,10 @@ class EvidenceReferenceError(ProviderOutputError):
     pass
 
 
+class KnowledgeReferenceError(ProviderOutputError):
+    pass
+
+
 def available_calls(tools, role):
     reserve = getattr(tools, 'reserved_llm_calls', 0) if role != 'response' else 0
     return settings.max_llm_calls - reserve - tools.llm_calls
@@ -44,6 +48,8 @@ def completion(client, budget, role, mode, **kwargs):
         tools.llm_calls += 1
         options = {'reasoning_effort': settings.gemini_reasoning_effort} if mode == 'gemini' else {}
         try:
+            if getattr(tools, "knowledge", None):
+                tools.knowledge.sent(role)
             result = client.chat.completions.create(**kwargs, **options, timeout=timeout)
         except (APIConnectionError, APIStatusError) as exc:
             status = getattr(exc, 'status_code', None)
@@ -110,6 +116,8 @@ def diagnostics(exc):
         code, message = 'output_truncated', 'AI đã dùng hết giới hạn token trước khi trả lời đủ; tăng MAX_OUTPUT_TOKENS hoặc giảm phạm vi.'
     elif isinstance(exc, ProviderOutputError) and 'blocked' in str(exc):
         code, message = 'content_blocked', 'Provider đã chặn phản hồi; không có nhận định AI hợp lệ cho bước này.'
+    elif isinstance(exc, KnowledgeReferenceError):
+        code, message = 'invalid_knowledge_reference', 'Mã tri thức nằm ngoài ngữ cảnh đã gửi cho vai trò này.'
     elif isinstance(exc, EvidenceReferenceError):
         code, message = 'invalid_reference', 'AI đã dẫn mã bằng chứng bị thiếu hoặc nằm ngoài dữ liệu được cung cấp.'
     elif isinstance(exc, ProviderOutputError) and 'empty' in str(exc):

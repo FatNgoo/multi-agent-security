@@ -232,7 +232,9 @@ Tests dùng database tạm riêng. `scripts.check_ui` chỉ chấp nhận API ve
 
 ## Giới hạn cần xét khi sử dụng
 
-Rubric severity và detectors hiện là research heuristics có phiên bản. Critical severity cần analyst đánh giá tác động. Corpus ATT&CK là tập curated gồm năm techniques. Correlation dùng giới hạn clock skew hai giây, weak temporal window năm phút và cần review trong môi trường NAT/DHCP. Coverage có thể bị giới hạn theo budget.
+Rubric severity và detectors hiện là research heuristics có phiên bản. Critical severity cần analyst đánh giá tác động. API ATT&CK cũ có năm techniques curated. Kho RAG mở rộng có snapshot riêng, BM25, Qdrant và nguồn trích dẫn theo vai trò. Correlation dùng giới hạn clock skew hai giây, weak temporal window năm phút và cần review trong môi trường NAT/DHCP. Coverage có thể bị giới hạn theo budget.
+
+Cách dựng stack verification, chạy demo và rollback nằm trong [runbook RAG](docs/RAG_RUNBOOK.md). Số đo trên fixture và giới hạn khoa học nằm trong [báo cáo RAG](docs/RAG_EVALUATION.md).
 
 Detection-to-alert latency kết thúc khi server tạo alert, trước transaction commit và UI polling. Provider narrative vẫn cần kiểm tra nội dung bằng chứng. Độ chính xác và false positives trên log thực tế cần ground truth và đánh giá bổ sung. Ứng dụng hiện hướng đến analyst local, bind loopback và dùng chung local analyst identity.
 

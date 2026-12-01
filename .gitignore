@@ -10,5 +10,16 @@ __pycache__/
 /verification/logs/captures/*
 !/verification/logs/captures/.gitkeep
 /*.md
-/testcases/
+/testcase/
 /docs/
+# Keep the existing local docs policy, with the RAG deliverables available to Git.
+!/docs/
+/docs/*
+!/docs/RAG_IMPLEMENTATION_STATUS.md
+!/docs/RAG_RUNBOOK.md
+!/docs/RAG_EVALUATION.md
+!/docs/RAG_ARCHITECTURE.md
+!/docs/SO_TAY_KY_THUAT_TOAN_BO_DO_AN.md
+!/docs/SO_TAY_KY_THUAT_TOAN_BO_DO_AN.html
+/product/knowledge-data/
+/product/model-cache/

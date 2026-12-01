@@ -1,18 +1,41 @@
 from typing import Literal
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 Severity = Literal["unknown", "informational", "low", "medium", "high", "critical"]
 Confidence = Literal["low", "medium", "high"]
 
 
-class Assessment(BaseModel):
+class GroundedClaim(BaseModel):
+    statement: str = Field(min_length=1, max_length=1000)
+    claim_type: Literal["observation", "hypothesis", "reference", "action"]
+    evidence_ids: list[str] = Field(default_factory=list, max_length=30)
+    knowledge_ref_ids: list[str] = Field(default_factory=list, max_length=20)
+
+
+class CitedOutput(BaseModel):
+    knowledge_ref_ids: list[str] = Field(default_factory=list, max_length=20)
+    claims: list[GroundedClaim] = Field(default_factory=list, max_length=12)
+
+    @model_validator(mode="after")
+    def claim_references(self):
+        for claim in self.claims:
+            if not set(claim.knowledge_ref_ids) <= set(self.knowledge_ref_ids) or not set(claim.evidence_ids) <= set(self.evidence_ids):
+                raise ValueError("Claim citations must be listed on the assessment or action")
+            if claim.claim_type == "observation" and not claim.evidence_ids:
+                raise ValueError("Observation requires evidence")
+            if claim.claim_type == "reference" and not claim.knowledge_ref_ids:
+                raise ValueError("Reference requires knowledge")
+        return self
+
+
+class Assessment(CitedOutput):
     """LLM narrative stays a reviewable hypothesis with validated references."""
     text: str = Field(max_length=4000)
     evidence_ids: list[str] = Field(max_length=30)
     limitations: list[str] = Field(default_factory=list, max_length=10)
 
 
-class ResponseStep(BaseModel):
+class ResponseStep(CitedOutput):
     title: str = Field(min_length=1, max_length=160)
     action: str = Field(min_length=1, max_length=1000)
     condition: str = Field(min_length=1, max_length=500)

@@ -6,3 +6,5 @@
 **/*.pyc
 .pytest_cache
 *.db
+knowledge-data/
+model-cache/

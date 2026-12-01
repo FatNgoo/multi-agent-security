@@ -8,6 +8,7 @@ from app.tools.shared import BudgetExceeded, Cancelled
 from app.agents.provider_runtime import (available_calls, completion, decode_json, diagnostics, output_format,
                                          EvidenceReferenceError, ProviderBudgetError, ProviderOutputError)
 from pydantic import ValidationError
+from app.rag.context import GROUNDING, prefetch, validate_refs
 
 logger = logging.getLogger(__name__)
 TOOL_NAMES = ("query_events", "process_tree", "beacon_statistics", "attack_lookup")
@@ -20,6 +21,10 @@ TOOL_DEFS = [{"type": "function", "function": {
     }[name], "parameters": {"type": "object", "properties": {
         "source": {"type": "string"}, "query": {"type": "string"}}, "additionalProperties": False},
 }} for name in TOOL_NAMES]
+KNOWLEDGE_TOOL = {"type": "function", "function": {"name": "knowledge_search",
+    "description": "Read reference knowledge for a generic technical question. Omit host, account and event values.",
+    "parameters": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 1000}},
+                   "required": ["query"], "additionalProperties": False}}}
 
 
 def _compact(value):
@@ -65,15 +70,22 @@ def prioritized_events(events, context, role):
 
 
 def interpret(role, tools, mode, context=None):
+    kb = getattr(tools, "knowledge", None)
     if mode == "offline":
+        if kb:
+            kb.skipped(role, "offline")
         return {"agent": role, "status": "offline", "assessment": None}
     if mode not in {"gemini", "deepseek"}:
         raise ValueError("Invalid AGENT_MODE")
     key = getattr(settings, f"{mode}_api_key")
     if not key:
+        if kb:
+            kb.skipped(role, "missing_key")
         return {"agent": role, "status": "unavailable", "error": "MissingAPIKey", "error_code": "missing_key",
                 "error_message": "Chưa cấu hình API key cho provider đã chọn.", "assessment": None}
     if available_calls(tools, role) <= 0:
+        if kb:
+            kb.skipped(role, "budget_exhausted")
         return {"agent": role, "status": "llm_budget_exhausted", "assessment": None,
                 **diagnostics(ProviderBudgetError())}
     messages = [
@@ -84,7 +96,9 @@ def interpret(role, tools, mode, context=None):
             "Scoped evidence has already been retrieved by the backend and is supplied below. "
             "Use another tool only when needed; otherwise provide your final assessment immediately. "
             "Return ONLY a JSON object, no prose or Markdown, with text (string, under 2000 characters), "
-            "evidence_ids (array of strings), limitations (array of strings, never a single string). "
+            "evidence_ids (array of strings), knowledge_ref_ids (array of strings), limitations (array of strings). "
+            "For a source-based explanation, put the exact knowledge_ref_id of the supporting excerpt in knowledge_ref_ids. "
+            "Use [] when no reference supports or informed the statement. Never put a knowledge ID in evidence_ids. "
             "Describe the recorded operation, its strongest benign explanation and the next evidence needed. "
             "A deleted file or registry value may reflect cleanup. A matching process and flow establishes an association only. "
             "Write the assessment and limitations in Vietnamese. "
@@ -103,11 +117,17 @@ def interpret(role, tools, mode, context=None):
             stat["evidence_ids"] = stat.get("evidence_ids", [])[:2]
         seen.update(scope_ids & (_references(payload) | _references(displayed_context)))
         if not seen:
+            if kb:
+                kb.skipped(role, "no_evidence")
             return {"agent": role, "status": "insufficient_evidence", "assessment": None,
                     "error_message": "Không có bằng chứng trong phạm vi để AI nhận định."}
+        knowledge = prefetch(tools, role, displayed_context, payload)
+        if kb and kb.config["enabled"]:
+            messages[0]["content"] += GROUNDING
         messages.append({"role": "user", "content": json.dumps({
             "scope": tools.request.model_dump(mode="json"), "role": role, "investigation_context": displayed_context,
-            "scoped_evidence": payload, "coverage": tools.coverage}, ensure_ascii=False)})
+            "scoped_evidence": payload, "coverage": tools.coverage,
+            **({"KNOWLEDGE_CONTEXT": knowledge} if knowledge else {})}, ensure_ascii=False)})
         full_evidence = tools.coverage.get('returned_records', len(payload)) <= len(payload)
         needs_format_repair = False
         with OpenAI(api_key=key, base_url=getattr(settings, f"{mode}_base_url"), max_retries=0,
@@ -120,8 +140,12 @@ def interpret(role, tools, mode, context=None):
                             **diagnostics(ProviderBudgetError())}
                 final = (full_evidence or iteration == settings.max_agent_iterations - 1 or
                          tools.llm_calls + 1 >= call_limit or needs_format_repair)
+                definitions = [d for d in TOOL_DEFS if d["function"]["name"] != "attack_lookup"
+                               or not kb or kb.config.get("legacy_tool", True)]
+                if kb and kb.config["enabled"]:
+                    definitions = definitions + [KNOWLEDGE_TOOL]
                 options = ({"response_format": output_format(mode, Assessment)} if final else
-                           {"tools": TOOL_DEFS, "tool_choice": "auto"})
+                           {"tools": definitions, "tool_choice": "auto"})
                 result = completion(client, tools, role, mode,
                     model=getattr(settings, f"{mode}_model"), messages=messages, max_tokens=settings.max_output_tokens,
                     **options)
@@ -130,6 +154,7 @@ def interpret(role, tools, mode, context=None):
                 if not message.tool_calls:
                     try:
                         parsed = decode_json(message.content, Assessment)
+                        validate_refs(tools, role, parsed.knowledge_ref_ids)
                         if not parsed.evidence_ids or not set(parsed.evidence_ids) <= seen:
                             raise EvidenceReferenceError("Unknown or missing assessment evidence ID")
                     except (ValidationError, ProviderOutputError):
@@ -137,14 +162,24 @@ def interpret(role, tools, mode, context=None):
                                 or sum(tools.tokens.values()) >= settings.max_llm_tokens):
                             raise
                         needs_format_repair = True
+                        if kb and kb.config["enabled"]:
+                            messages.append({"role": "user", "content": "Use only these knowledge_ref_ids or []: " +
+                                             json.dumps(sorted(kb.seen.get(role, set())))})
                         messages.append({"role": "user", "content": "Correct the assessment JSON. Include text, limitations (array of strings), and evidence_ids. Use only exact evidence IDs from this list that support your statement: " + json.dumps(sorted(seen))})
                         continue
                     return {"agent": role, "status": "completed", "classification": "hypothesis", "assessment": parsed.model_dump()}
                 for call in message.tool_calls:
                     tools.checkpoint()
-                    if call.function.name not in TOOL_NAMES:
+                    if call.function.name not in {d["function"]["name"] for d in definitions}:
                         raise ValueError("Unsupported tool")
                     arguments = json.loads(call.function.arguments or "{}")
+                    if call.function.name == "knowledge_search":
+                        if set(arguments) != {"query"} or not isinstance(arguments["query"], str) or not 0 < len(arguments["query"].strip()) <= 1000:
+                            raise ValueError("invalid_filter")
+                        knowledge = tools.run(role, "knowledge_search", **arguments)
+                        messages.append({"role": "tool", "tool_call_id": call.id,
+                                         "content": json.dumps({"KNOWLEDGE_CONTEXT": knowledge}, ensure_ascii=False)})
+                        continue
                     allowed = {"source"} if call.function.name == "query_events" else {"query"} if call.function.name == "attack_lookup" else set()
                     arguments = {key: value for key, value in arguments.items() if key in allowed}
                     payload = _compact(tools.run(role, call.function.name, **arguments))

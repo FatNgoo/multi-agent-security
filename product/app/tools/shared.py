@@ -30,7 +30,9 @@ def serialize_event(event, source: str) -> dict:
 
 
 class SharedTools:
-    def __init__(self, request, check_cancel=None, progress=None):
+    def __init__(self, request, check_cancel=None, progress=None, knowledge_config=None):
+        from app.rag.context import JobKnowledge
+        self.knowledge = JobKnowledge(knowledge_config)
         self.request = request
         self.started = time.monotonic()
         self.check_cancel = check_cancel or (lambda: False)
@@ -58,7 +60,13 @@ class SharedTools:
         self.calls += 1
         self.progress(agent)
         start = time.monotonic()
-        result = self._dispatch(tool, **arguments)
+        if tool == "knowledge_search":
+            from app.rag.schemas import Filters
+            if set(arguments) != {"query"}:
+                raise ValueError("invalid_filter")
+            result = self.knowledge.retrieve(self, agent, arguments["query"], Filters(), trigger="model_tool")
+        else:
+            result = self._dispatch(tool, **arguments)
         entry = {"agent": agent, "tool": tool, "runtime_ms": round((time.monotonic() - start) * 1000, 3),
                  "result_count": len(result) if isinstance(result, list) else 1}
         self.trace.append(entry)

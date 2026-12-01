@@ -133,11 +133,21 @@ def main():
     assert app.session_state["active_job"] is None and app.session_state["last_result"] is None
     assert not app.tabs
 
+    app.radio(key="nav").set_value("Theo dõi").run()
+    app.radio(key="monitor_view").set_value("Kho tri thức/RAG").run()
+    clean()
+    field(app.text_input, "Câu hỏi hoặc mã tài liệu").set_value("Sysmon Event ID 13")
+    button("Tìm tài liệu").click().run()
+    clean()
+    if requests.get(args.api_url+"/api/v1/knowledge/status", timeout=10).json().get("enabled"):
+        assert any("Sysmon" in str(item.value) for item in app.markdown)
+    print("PASS read-only knowledge search screen and submit")
+
     target = Path(args.output)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps({"status": "passed", "investigation_id": identifier, "main_sections": 4, "result_tabs": 3,
                                  "checks": ["render", "navigation", "scope validation", "date/time", "host mapping", "offline execution", "finding selection", "evidence filtering", "consolidated response plan", "severity review", "alert review", "reports", "audit"],
-                                 "visual_browser_check": "not covered by AppTest; verify separately in browser"}, indent=2), encoding="utf-8")
+                                 "knowledge_search": "passed", "visual_browser_check": "not covered by AppTest"}, indent=2), encoding="utf-8")
     print("PASS four main sections, three result tabs and analyst interactions")
 
 

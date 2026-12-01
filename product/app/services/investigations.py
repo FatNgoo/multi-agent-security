@@ -14,6 +14,7 @@ from app.schemas.investigation import InvestigationRequest
 from app.tools.correlation import match_observations
 from app.tools.shared import SharedTools, BudgetExceeded, Cancelled
 from app.services.workflow import investigation_graph
+from app.rag.repository import pin
 
 logger = logging.getLogger(__name__)
 TERMINAL = {"completed", "failed", "cancelled", "timed_out"}
@@ -35,7 +36,7 @@ def create_job(request, owner=None):
         if pending >= settings.max_pending_jobs:
             raise OverflowError("Investigation queue is full")
         identifier = str(uuid4())
-        snapshot = {"mode": mode, "strategy": request.strategy,
+        snapshot = {"mode": mode, "strategy": request.strategy, "knowledge": pin(db),
                     "model": getattr(settings, f"{mode}_model", None),
                     "max_records": settings.max_records, "max_tool_calls": settings.max_tool_calls,
                     "deadline_seconds": settings.investigation_timeout_seconds,
@@ -67,6 +68,7 @@ def run_claimed_job(identifier, owner):
         job = db.get(Investigation, identifier)
         request = InvestigationRequest.model_validate(job.request)
         mode = job.config_snapshot["mode"]
+        knowledge_config = job.config_snapshot.get("knowledge")
 
     def cancelled():
         with SessionLocal() as db:
@@ -78,7 +80,7 @@ def run_claimed_job(identifier, owner):
             db.execute(update(Investigation).where(Investigation.id == identifier, Investigation.status == "running",
                                                  Investigation.worker_id == owner).values(progress=name))
 
-    tools = SharedTools(request, cancelled, progress)
+    tools = SharedTools(request, cancelled, progress, knowledge_config)
     try:
         state = investigation_graph.invoke({"tools": tools, "mode": mode}, {"recursion_limit": 16})
         tools.checkpoint()
@@ -115,6 +117,7 @@ def run_claimed_job(identifier, owner):
             "risk": state["risk"], "assessments": state["assessments"], "plan": state["plan"],
             "process_tree": state["process_tree"],
             "response_plan": state["response_plan"],
+            "knowledge": tools.knowledge.report(state["assessments"], state["response_plan"]),
             "coverage": tools.coverage, "warning": " ".join(warnings) or None,
             "warnings": warnings, "verification": {"evidence_validity": 1.0 if findings else None,
                                                        "checked_findings": len(findings), "status": "passed"},

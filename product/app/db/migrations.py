@@ -3,6 +3,7 @@ from sqlalchemy import inspect, text, select, update
 
 
 def migrate(connection, metadata):
+    from app.rag import tables  # register additive knowledge tables before create_all
     if connection.dialect.name == "postgresql":
         connection.execute(text("SELECT pg_advisory_xact_lock(72419421)"))
     metadata.create_all(connection)
