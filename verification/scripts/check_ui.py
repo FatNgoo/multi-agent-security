@@ -36,16 +36,15 @@ def main():
         assert not app.error, [e.value for e in app.error]
 
     # Exercise real callbacks and validation rather than only rendering pages.
-    assert app.radio(key="nav").value == "Tổng quan"
-    app.radio(key="nav").set_value("Nhập log").run()
+    assert app.title[0].value == "Bàn giám sát"
+    app.button(key="nav_upload_file").click().run()
     clean()
-    app.radio(key="nav").set_value("Phân tích").run()
+    app.button(key="nav_troubleshoot").click().run()
     assert button("Phân tích log").disabled
-    app.radio(key="nav").set_value("Theo dõi").run()
-    for view in ["Lịch sử phân tích", "Cảnh báo", "Tệp đã nhập", "Thống kê", "Tra cứu ATT&CK"]:
-        app.radio(key="monitor_view").set_value(view).run()
+    for icon in ["history", "inbox", "folder_open", "monitoring", "account_tree"]:
+        app.button(key=f"nav_{icon}").click().run()
         clean()
-    app.radio(key="nav").set_value("Phân tích").run()
+    app.button(key="nav_troubleshoot").click().run()
     app.multiselect(key="scope_datasets").set_value(result["dataset_ids"]).run()
     start = datetime.fromisoformat(result["scope"]["start_time"])
     end = datetime.fromisoformat(result["scope"]["end_time"])
@@ -71,7 +70,7 @@ def main():
     identifier = fresh["investigation_id"]
     assert fresh["status"] == "completed" and fresh["risk"]["severity"] == "high"
     assert fresh["scope"]["host_mappings"][0]["ip"] == "192.0.2.10"
-    assert [tab.label for tab in app.tabs] == ["Nhận định", "Bằng chứng", "Báo cáo"]
+    assert [tab.label for tab in app.tabs] == ["Nhận định", "Bằng chứng", "Biện pháp", "Báo cáo"]
     print("PASS new-investigation callback, scope validation, date/time form, host mapping and completion")
 
     app.selectbox(key=f"finding_{identifier}").set_value(1).run()
@@ -111,20 +110,21 @@ def main():
     assert len(response.json()) >= 1
     print("PASS consolidated response plan, severity review, refreshed result, reports and audit")
 
-    app.radio(key="nav").set_value("Theo dõi").run()
-    app.radio(key="monitor_view").set_value("Cảnh báo").run()
-    selector = field(app.selectbox, "Xử lý cảnh báo")
-    selector.select_index(next(i for i, label in enumerate(selector.options) if identifier[:8] in label)).run()
-    assert field(app.selectbox, "Xử lý cảnh báo").value["investigation_id"] == identifier
+    app.button(key="nav_inbox").click().run()
+    selector = app.radio(key="inbox_selection")
+    alert = next(a for a in requests.get(f"{args.api_url}/api/v1/alerts", timeout=10).json()
+                 if a["investigation_id"] == identifier)
+    selector.set_value(alert["alert_id"]).run()
+    assert app.radio(key="inbox_selection").value == alert["alert_id"]
     field(app.selectbox, "Chuyển trạng thái").set_value("acknowledged")
     field(app.text_area, "Ghi chú xử lý cảnh báo").set_value("Synthetic UI verification: alert acknowledged.")
     button("Lưu trạng thái").click().run()
     clean()
     alerts = requests.get(f"{args.api_url}/api/v1/alerts", timeout=10).json()
     assert next(a for a in alerts if a["investigation_id"] == identifier)["status"] == "acknowledged"
-    button("Mở kết quả điều tra →").click().run()
+    button("Mở kết quả điều tra").click().run()
     clean()
-    assert app.radio(key="nav").value == "Phân tích"
+    assert app.session_state["nav"] == "Phân tích"
     assert app.session_state["last_result"]["investigation_id"] == identifier
     print("PASS alert acknowledgment and navigation to investigation result")
 
@@ -133,8 +133,7 @@ def main():
     assert app.session_state["active_job"] is None and app.session_state["last_result"] is None
     assert not app.tabs
 
-    app.radio(key="nav").set_value("Theo dõi").run()
-    app.radio(key="monitor_view").set_value("Kho tri thức/RAG").run()
+    app.button(key="nav_menu_book").click().run()
     clean()
     field(app.text_input, "Câu hỏi hoặc mã tài liệu").set_value("Sysmon Event ID 13")
     button("Tìm tài liệu").click().run()
@@ -145,10 +144,10 @@ def main():
 
     target = Path(args.output)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps({"status": "passed", "investigation_id": identifier, "main_sections": 4, "result_tabs": 3,
+    target.write_text(json.dumps({"status": "passed", "investigation_id": identifier, "navigation_pages": 9, "result_tabs": 4,
                                  "checks": ["render", "navigation", "scope validation", "date/time", "host mapping", "offline execution", "finding selection", "evidence filtering", "consolidated response plan", "severity review", "alert review", "reports", "audit"],
                                  "knowledge_search": "passed", "visual_browser_check": "not covered by AppTest"}, indent=2), encoding="utf-8")
-    print("PASS four main sections, three result tabs and analyst interactions")
+    print("PASS nine navigation destinations, four result tabs and analyst interactions")
 
 
 if __name__ == "__main__":

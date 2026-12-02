@@ -1,360 +1,383 @@
 <!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sổ tay kỹ thuật điều tra Persistence và C2</title><style>
-/* https://github.com/microsoft/vscode/blob/master/extensions/markdown-language-features/media/markdown.css */
-/*---------------------------------------------------------------------------------------------
- *  Copyright (c) Microsoft Corporation. All rights reserved.
- *  Licensed under the MIT License. See License.txt in the project root for license information.
- *--------------------------------------------------------------------------------------------*/
-
-body {
-	font-family: var(--vscode-markdown-font-family, -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif);
-	font-size: var(--vscode-markdown-font-size, 14px);
-	padding: 0 26px;
-	line-height: var(--vscode-markdown-line-height, 22px);
-	word-wrap: break-word;
-}
-
-#code-csp-warning {
-	position: fixed;
-	top: 0;
-	right: 0;
-	color: white;
-	margin: 16px;
-	text-align: center;
-	font-size: 12px;
-	font-family: sans-serif;
-	background-color:#444444;
-	cursor: pointer;
-	padding: 6px;
-	box-shadow: 1px 1px 1px rgba(0,0,0,.25);
-}
-
-#code-csp-warning:hover {
-	text-decoration: none;
-	background-color:#007acc;
-	box-shadow: 2px 2px 2px rgba(0,0,0,.25);
-}
-
-body.scrollBeyondLastLine {
-	margin-bottom: calc(100vh - 22px);
-}
-
-body.showEditorSelection .code-line {
-	position: relative;
-}
-
-body.showEditorSelection .code-active-line:before,
-body.showEditorSelection .code-line:hover:before {
-	content: "";
-	display: block;
-	position: absolute;
-	top: 0;
-	left: -12px;
-	height: 100%;
-}
-
-body.showEditorSelection li.code-active-line:before,
-body.showEditorSelection li.code-line:hover:before {
-	left: -30px;
-}
-
-.vscode-light.showEditorSelection .code-active-line:before {
-	border-left: 3px solid rgba(0, 0, 0, 0.15);
-}
-
-.vscode-light.showEditorSelection .code-line:hover:before {
-	border-left: 3px solid rgba(0, 0, 0, 0.40);
-}
-
-.vscode-light.showEditorSelection .code-line .code-line:hover:before {
-	border-left: none;
-}
-
-.vscode-dark.showEditorSelection .code-active-line:before {
-	border-left: 3px solid rgba(255, 255, 255, 0.4);
-}
-
-.vscode-dark.showEditorSelection .code-line:hover:before {
-	border-left: 3px solid rgba(255, 255, 255, 0.60);
-}
-
-.vscode-dark.showEditorSelection .code-line .code-line:hover:before {
-	border-left: none;
-}
-
-.vscode-high-contrast.showEditorSelection .code-active-line:before {
-	border-left: 3px solid rgba(255, 160, 0, 0.7);
-}
-
-.vscode-high-contrast.showEditorSelection .code-line:hover:before {
-	border-left: 3px solid rgba(255, 160, 0, 1);
-}
-
-.vscode-high-contrast.showEditorSelection .code-line .code-line:hover:before {
-	border-left: none;
-}
-
-img {
-	max-width: 100%;
-	max-height: 100%;
-}
-
-a {
-	text-decoration: none;
-}
-
-a:hover {
-	text-decoration: underline;
-}
-
-a:focus,
-input:focus,
-select:focus,
-textarea:focus {
-	outline: 1px solid -webkit-focus-ring-color;
-	outline-offset: -1px;
-}
-
-hr {
-	border: 0;
-	height: 2px;
-	border-bottom: 2px solid;
-}
-
-h1 {
-	padding-bottom: 0.3em;
-	line-height: 1.2;
-	border-bottom-width: 1px;
-	border-bottom-style: solid;
-}
-
-h1, h2, h3 {
-	font-weight: normal;
-}
-
-table {
-	border-collapse: collapse;
-}
-
-table > thead > tr > th {
-	text-align: left;
-	border-bottom: 1px solid;
-}
-
-table > thead > tr > th,
-table > thead > tr > td,
-table > tbody > tr > th,
-table > tbody > tr > td {
-	padding: 5px 10px;
-}
-
-table > tbody > tr + tr > td {
-	border-top: 1px solid;
-}
-
-blockquote {
-	margin: 0 7px 0 5px;
-	padding: 0 16px 0 10px;
-	border-left-width: 5px;
-	border-left-style: solid;
-}
-
-code {
-	font-family: Menlo, Monaco, Consolas, "Droid Sans Mono", "Courier New", monospace, "Droid Sans Fallback";
-	font-size: 1em;
-	line-height: 1.357em;
-}
-
-body.wordWrap pre {
-	white-space: pre-wrap;
-}
-
-pre:not(.hljs),
-pre.hljs code > div {
-	padding: 16px;
-	border-radius: 3px;
-	overflow: auto;
-}
-
-pre code {
-	color: var(--vscode-editor-foreground);
-	tab-size: 4;
-}
-
-/** Theming */
-
-.vscode-light pre {
-	background-color: rgba(220, 220, 220, 0.4);
-}
-
-.vscode-dark pre {
-	background-color: rgba(10, 10, 10, 0.4);
-}
-
-.vscode-high-contrast pre {
-	background-color: rgb(0, 0, 0);
-}
-
-.vscode-high-contrast h1 {
-	border-color: rgb(0, 0, 0);
-}
-
-.vscode-light table > thead > tr > th {
-	border-color: rgba(0, 0, 0, 0.69);
-}
-
-.vscode-dark table > thead > tr > th {
-	border-color: rgba(255, 255, 255, 0.69);
-}
-
-.vscode-light h1,
-.vscode-light hr,
-.vscode-light table > tbody > tr + tr > td {
-	border-color: rgba(0, 0, 0, 0.18);
-}
-
-.vscode-dark h1,
-.vscode-dark hr,
-.vscode-dark table > tbody > tr + tr > td {
-	border-color: rgba(255, 255, 255, 0.18);
-}
-
-
-
-/* Tomorrow Theme */
-/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
-/* Original theme - https://github.com/chriskempson/tomorrow-theme */
-
-/* Tomorrow Comment */
-.hljs-comment,
-.hljs-quote {
-	color: #8e908c;
-}
-
-/* Tomorrow Red */
-.hljs-variable,
-.hljs-template-variable,
-.hljs-tag,
-.hljs-name,
-.hljs-selector-id,
-.hljs-selector-class,
-.hljs-regexp,
-.hljs-deletion {
-	color: #c82829;
-}
-
-/* Tomorrow Orange */
-.hljs-number,
-.hljs-built_in,
-.hljs-builtin-name,
-.hljs-literal,
-.hljs-type,
-.hljs-params,
-.hljs-meta,
-.hljs-link {
-	color: #f5871f;
-}
-
-/* Tomorrow Yellow */
-.hljs-attribute {
-	color: #eab700;
-}
-
-/* Tomorrow Green */
-.hljs-string,
-.hljs-symbol,
-.hljs-bullet,
-.hljs-addition {
-	color: #718c00;
-}
-
-/* Tomorrow Blue */
-.hljs-title,
-.hljs-section {
-	color: #4271ae;
-}
-
-/* Tomorrow Purple */
-.hljs-keyword,
-.hljs-selector-tag {
-	color: #8959a8;
-}
-
-.hljs {
-	display: block;
-	overflow-x: auto;
-	color: #4d4d4c;
-	padding: 0.5em;
-}
-
-.hljs-emphasis {
-	font-style: italic;
-}
-
-.hljs-strong {
-	font-weight: bold;
-}
-
-
-/*
- * Markdown PDF CSS
- */
-
- body {
-	font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif, "Meiryo";
-	padding: 0 12px;
-}
-
-pre {
-	background-color: #f8f8f8;
-	border: 1px solid #cccccc;
-	border-radius: 3px;
-	overflow-x: auto;
-	white-space: pre-wrap;
-	overflow-wrap: break-word;
-}
-
-pre:not(.hljs) {
-	padding: 23px;
-	line-height: 19px;
-}
-
-blockquote {
-	background: rgba(127, 127, 127, 0.1);
-	border-color: rgba(0, 122, 204, 0.5);
-}
-
-.emoji {
-	height: 1.4em;
-}
-
-code {
-	font-size: 14px;
-	line-height: 19px;
-}
-
-/* for inline code */
-:not(pre):not(.hljs) > code {
-	color: #C9AE75; /* Change the old color so it seems less like an error */
-	font-size: inherit;
-}
-
-/* Page Break : use <div class="page"/> or <div class="page"></div> to insert page break
--------------------------------------------------------- */
-.page {
-	page-break-after: always;
-}
-
-</style></head><body><h1 id="so-tay-ky-thuat-o-an-ieu-tra-persistence-va-command-and-control-tu-sysmon-va-zeek">Sổ tay kỹ thuật đồ án điều tra Persistence và Command and Control từ Sysmon và Zeek</h1>
+<html>
+<head>
+<title>SO_TAY_KY_THUAT_TOAN_BO_DO_AN.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* https://github.com/microsoft/vscode/blob/master/extensions/markdown-language-features/media/markdown.css */
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+body {
+	font-family: var(--vscode-markdown-font-family, -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif);
+	font-size: var(--vscode-markdown-font-size, 14px);
+	padding: 0 26px;
+	line-height: var(--vscode-markdown-line-height, 22px);
+	word-wrap: break-word;
+}
+
+#code-csp-warning {
+	position: fixed;
+	top: 0;
+	right: 0;
+	color: white;
+	margin: 16px;
+	text-align: center;
+	font-size: 12px;
+	font-family: sans-serif;
+	background-color:#444444;
+	cursor: pointer;
+	padding: 6px;
+	box-shadow: 1px 1px 1px rgba(0,0,0,.25);
+}
+
+#code-csp-warning:hover {
+	text-decoration: none;
+	background-color:#007acc;
+	box-shadow: 2px 2px 2px rgba(0,0,0,.25);
+}
+
+body.scrollBeyondLastLine {
+	margin-bottom: calc(100vh - 22px);
+}
+
+body.showEditorSelection .code-line {
+	position: relative;
+}
+
+body.showEditorSelection .code-active-line:before,
+body.showEditorSelection .code-line:hover:before {
+	content: "";
+	display: block;
+	position: absolute;
+	top: 0;
+	left: -12px;
+	height: 100%;
+}
+
+body.showEditorSelection li.code-active-line:before,
+body.showEditorSelection li.code-line:hover:before {
+	left: -30px;
+}
+
+.vscode-light.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.15);
+}
+
+.vscode-light.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.40);
+}
+
+.vscode-light.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-dark.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.4);
+}
+
+.vscode-dark.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.60);
+}
+
+.vscode-dark.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-high-contrast.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 160, 0, 0.7);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 160, 0, 1);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+img {
+	max-width: 100%;
+	max-height: 100%;
+}
+
+a {
+	text-decoration: none;
+}
+
+a:hover {
+	text-decoration: underline;
+}
+
+a:focus,
+input:focus,
+select:focus,
+textarea:focus {
+	outline: 1px solid -webkit-focus-ring-color;
+	outline-offset: -1px;
+}
+
+hr {
+	border: 0;
+	height: 2px;
+	border-bottom: 2px solid;
+}
+
+h1 {
+	padding-bottom: 0.3em;
+	line-height: 1.2;
+	border-bottom-width: 1px;
+	border-bottom-style: solid;
+}
+
+h1, h2, h3 {
+	font-weight: normal;
+}
+
+table {
+	border-collapse: collapse;
+}
+
+table > thead > tr > th {
+	text-align: left;
+	border-bottom: 1px solid;
+}
+
+table > thead > tr > th,
+table > thead > tr > td,
+table > tbody > tr > th,
+table > tbody > tr > td {
+	padding: 5px 10px;
+}
+
+table > tbody > tr + tr > td {
+	border-top: 1px solid;
+}
+
+blockquote {
+	margin: 0 7px 0 5px;
+	padding: 0 16px 0 10px;
+	border-left-width: 5px;
+	border-left-style: solid;
+}
+
+code {
+	font-family: Menlo, Monaco, Consolas, "Droid Sans Mono", "Courier New", monospace, "Droid Sans Fallback";
+	font-size: 1em;
+	line-height: 1.357em;
+}
+
+body.wordWrap pre {
+	white-space: pre-wrap;
+}
+
+pre:not(.hljs),
+pre.hljs code > div {
+	padding: 16px;
+	border-radius: 3px;
+	overflow: auto;
+}
+
+pre code {
+	color: var(--vscode-editor-foreground);
+	tab-size: 4;
+}
+
+/** Theming */
+
+.vscode-light pre {
+	background-color: rgba(220, 220, 220, 0.4);
+}
+
+.vscode-dark pre {
+	background-color: rgba(10, 10, 10, 0.4);
+}
+
+.vscode-high-contrast pre {
+	background-color: rgb(0, 0, 0);
+}
+
+.vscode-high-contrast h1 {
+	border-color: rgb(0, 0, 0);
+}
+
+.vscode-light table > thead > tr > th {
+	border-color: rgba(0, 0, 0, 0.69);
+}
+
+.vscode-dark table > thead > tr > th {
+	border-color: rgba(255, 255, 255, 0.69);
+}
+
+.vscode-light h1,
+.vscode-light hr,
+.vscode-light table > tbody > tr + tr > td {
+	border-color: rgba(0, 0, 0, 0.18);
+}
+
+.vscode-dark h1,
+.vscode-dark hr,
+.vscode-dark table > tbody > tr + tr > td {
+	border-color: rgba(255, 255, 255, 0.18);
+}
+
+</style>
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+
+<style>
+/*
+ * Markdown PDF CSS
+ */
+
+ body {
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif, "Meiryo";
+	padding: 0 12px;
+}
+
+pre {
+	background-color: #f8f8f8;
+	border: 1px solid #cccccc;
+	border-radius: 3px;
+	overflow-x: auto;
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+}
+
+pre:not(.hljs) {
+	padding: 23px;
+	line-height: 19px;
+}
+
+blockquote {
+	background: rgba(127, 127, 127, 0.1);
+	border-color: rgba(0, 122, 204, 0.5);
+}
+
+.emoji {
+	height: 1.4em;
+}
+
+code {
+	font-size: 14px;
+	line-height: 19px;
+}
+
+/* for inline code */
+:not(pre):not(.hljs) > code {
+	color: #C9AE75; /* Change the old color so it seems less like an error */
+	font-size: inherit;
+}
+
+/* Page Break : use <div class="page"/> or <div class="page"></div> to insert page break
+-------------------------------------------------------- */
+.page {
+	page-break-after: always;
+}
+
+</style>
+
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="sổ-tay-kỹ-thuật-đồ-án-điều-tra-persistence-và-command-and-control-từ-sysmon-và-zeek">Sổ tay kỹ thuật đồ án điều tra Persistence và Command and Control từ Sysmon và Zeek</h1>
 <p><strong>Bản cập nhật RAG ngày 01/12/2026, tiếp nối lần đối chiếu 28/11/2026.</strong> Tài liệu mô tả mã đang có trong workspace, gồm các thay đổi nhập log và giao diện sau hồ sơ đề cương cũ. Có thể đưa riêng file này cho người hướng dẫn hoặc GPT. Các đường dẫn tương đối giúp mở mã khi đọc trong repository. Địa chỉ <code>localhost</code> trỏ tới máy đang chạy Docker của người đọc. Các giá trị cấu hình trong tài liệu là mặc định của mã, trừ nơi ghi rõ là số đo của một lần chạy.</p>
-<h2 id="muc-luc">Mục lục</h2>
+<h2 id="mục-lục">Mục lục</h2>
 <ol>
 <li><a href="#bai-toan">Bài toán và một cuộc điều tra từ đầu đến cuối</a></li>
 <li><a href="#kien-truc">Kiến trúc, giao diện và ranh giới dữ liệu</a></li>
 <li><a href="#nhap-log">Nhập log, chuẩn hóa và đối chứng bản gốc</a></li>
 <li><a href="#du-lieu">Cơ sở dữ liệu, hàng đợi và phạm vi điều tra</a></li>
 <li><a href="#tac-tu">Từng tác tử, từng công cụ và vai trò của AI</a>
-   - <a href="#rag-mitre">5.5. RAG và MITRE ATT&amp;CK trong đồ án</a></li>
+<ul>
+<li><a href="#rag-mitre">5.5. RAG và MITRE ATT&amp;CK trong đồ án</a></li>
+</ul>
+</li>
 <li><a href="#luat">Danh mục luật, công thức và cơ sở suy luận</a></li>
 <li><a href="#tuong-quan">Tương quan, mức ưu tiên, cảnh báo và biện pháp</a></li>
 <li><a href="#van-hanh">Đọc kết quả, API và vận hành</a></li>
@@ -364,7 +387,7 @@ code {
 <li><a href="#gioi-han">Giới hạn, câu hỏi bảo vệ và nguồn đối chứng</a></li>
 </ol>
 <p><a id="bai-toan"></a></p>
-<h2 id="1-bai-toan-va-mot-cuoc-ieu-tra-tu-au-en-cuoi">1. Bài toán và một cuộc điều tra từ đầu đến cuối</h2>
+<h2 id="1-bài-toán-và-một-cuộc-điều-tra-từ-đầu-đến-cuối">1. Bài toán và một cuộc điều tra từ đầu đến cuối</h2>
 <p>Đồ án xây dựng một ứng dụng <strong>phân tích log đã thu</strong>. Đầu vào là sự kiện trên máy Windows, bản ghi mạng hoặc access log. Đầu ra là những quan sát có thể lần lại đến bản ghi gốc, liên hệ giữa quan sát, mức ưu tiên cho người trực và kế hoạch xử lý đề xuất. Người dùng chủ động chọn tệp và khoảng thời gian. Backend xử lý phạm vi đó theo luật và thống kê. Khi người dùng chọn Gemini hoặc DeepSeek, mô hình đọc phần bằng chứng được cấp để diễn giải và đề xuất. Quyết định thay đổi hệ thống thật thuộc về chuyên viên vận hành.</p>
 <p><strong>Persistence</strong> là bài toán tìm dấu vết cấu hình có thể giúp chương trình được chạy lại, chẳng hạn khi người dùng đăng nhập. <strong>Command and Control (C2)</strong> là bài toán tìm dấu vết máy liên lạc với bên điều khiển. Máy có một mục tự chạy và mạng có một kết nối HTTP cùng buổi sáng là hai quan sát. Muốn lập luận mạnh hơn, cần biết tiến trình nào thay đổi cấu hình, tiến trình nào tạo kết nối, luồng nào ở cảm biến tương ứng với kết nối trên máy. Đó là lý do kết hợp hai nguồn.</p>
 <table>
@@ -423,7 +446,7 @@ code {
 </tr>
 </tbody>
 </table>
-<h3 id="11-vi-du-i-xuyen-he-thong">1.1. Ví dụ đi xuyên hệ thống</h3>
+<h3 id="11-ví-dụ-đi-xuyên-hệ-thống">1.1. Ví dụ đi xuyên hệ thống</h3>
 <ol>
 <li>Người dùng chọn Sysmon và Zeek trong <strong>Nhập log</strong>. API xem trước nhận diện từng tệp, thử đọc các bản ghi, đếm nguồn và tính khoảng UTC. Đến đây người dùng đã thấy dữ liệu nào đọc được nhưng chưa tạo cuộc điều tra.</li>
 <li>Bấm <strong>Lưu</strong>. Mỗi tệp hợp lệ được ghi trong một giao dịch gồm metadata dataset và các sự kiện con. Khi dùng lại đúng dữ liệu và ánh xạ, giao diện lấy lại dataset đã lưu.</li>
@@ -435,8 +458,23 @@ code {
 <li>Khi cần kiểm chứng, lấy <code>dataset_id</code> và <code>record_index</code> từ evidence, so với bản ghi trong tệp có cùng SHA-256. Khi hai bản xuất có nội dung sự kiện tương đương nhưng bytes khác nhau, hai digest khác nhau. Phải chọn một biểu diễn cho một lượt điều tra để tránh đếm trùng.</li>
 </ol>
 <p><a id="kien-truc"></a></p>
-<h2 id="2-kien-truc-va-trai-nghiem-nguoi-dung">2. Kiến trúc và trải nghiệm người dùng</h2>
-<svg aria-roledescription="flowchart-v2" class="flowchart" id="ragArchitecture" role="graphics-document document" style="max-width: 2311.5859375px;" viewbox="0 0 2311.5859375 401.4264831542969" width="100%" xmlns="http://www.w3.org/2000/svg"><style>#ragArchitecture{font-family:"trebuchet ms",verdana,arial,sans-serif;font-size:16px;fill:#333;}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#ragArchitecture .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#ragArchitecture .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#ragArchitecture .error-icon{fill:#552222;}#ragArchitecture .error-text{fill:#552222;stroke:#552222;}#ragArchitecture .edge-thickness-normal{stroke-width:1px;}#ragArchitecture .edge-thickness-thick{stroke-width:3.5px;}#ragArchitecture .edge-pattern-solid{stroke-dasharray:0;}#ragArchitecture .edge-thickness-invisible{stroke-width:0;fill:none;}#ragArchitecture .edge-pattern-dashed{stroke-dasharray:3;}#ragArchitecture .edge-pattern-dotted{stroke-dasharray:2;}#ragArchitecture .marker{fill:#333333;stroke:#333333;}#ragArchitecture .marker.cross{stroke:#333333;}#ragArchitecture svg{font-family:"trebuchet ms",verdana,arial,sans-serif;font-size:16px;}#ragArchitecture p{margin:0;}#ragArchitecture .label{font-family:"trebuchet ms",verdana,arial,sans-serif;color:#333;}#ragArchitecture .cluster-label text{fill:#333;}#ragArchitecture .cluster-label span{color:#333;}#ragArchitecture .cluster-label span p{background-color:transparent;}#ragArchitecture .label text,#ragArchitecture span{fill:#333;color:#333;}#ragArchitecture .node rect,#ragArchitecture .node circle,#ragArchitecture .node ellipse,#ragArchitecture .node polygon,#ragArchitecture .node path{fill:#ECECFF;stroke:#9370DB;stroke-width:1px;}#ragArchitecture .rough-node .label text,#ragArchitecture .node .label text,#ragArchitecture .image-shape .label,#ragArchitecture .icon-shape .label{text-anchor:middle;}#ragArchitecture .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#ragArchitecture .rough-node .label,#ragArchitecture .node .label,#ragArchitecture .image-shape .label,#ragArchitecture .icon-shape .label{text-align:center;}#ragArchitecture .node.clickable{cursor:pointer;}#ragArchitecture .root .anchor path{fill:#333333!important;stroke-width:0;stroke:#333333;}#ragArchitecture .arrowheadPath{fill:#333333;}#ragArchitecture .edgePath .path{stroke:#333333;stroke-width:2.0px;}#ragArchitecture .flowchart-link{stroke:#333333;fill:none;}#ragArchitecture .edgeLabel{background-color:rgba(232,232,232, 0.8);text-align:center;}#ragArchitecture .edgeLabel p{background-color:rgba(232,232,232, 0.8);}#ragArchitecture .edgeLabel rect{opacity:0.5;background-color:rgba(232,232,232, 0.8);fill:rgba(232,232,232, 0.8);}#ragArchitecture .labelBkg{background-color:rgba(232, 232, 232, 0.5);}#ragArchitecture .cluster rect{fill:#ffffde;stroke:#aaaa33;stroke-width:1px;}#ragArchitecture .cluster text{fill:#333;}#ragArchitecture .cluster span{color:#333;}#ragArchitecture div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:"trebuchet ms",verdana,arial,sans-serif;font-size:12px;background:hsl(80, 100%, 96.2745098039%);border:1px solid #aaaa33;border-radius:2px;pointer-events:none;z-index:100;}#ragArchitecture .flowchartTitleText{text-anchor:middle;font-size:18px;fill:#333;}#ragArchitecture rect.text{fill:none;stroke-width:0;}#ragArchitecture .icon-shape,#ragArchitecture .image-shape{background-color:rgba(232,232,232, 0.8);text-align:center;}#ragArchitecture .icon-shape p,#ragArchitecture .image-shape p{background-color:rgba(232,232,232, 0.8);padding:2px;}#ragArchitecture .icon-shape rect,#ragArchitecture .image-shape rect{opacity:0.5;background-color:rgba(232,232,232, 0.8);fill:rgba(232,232,232, 0.8);}#ragArchitecture .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#ragArchitecture .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#ragArchitecture :root{--mermaid-font-family:"trebuchet ms",verdana,arial,sans-serif;}</style><g><marker class="marker flowchart-v2" id="ragArchitecture_flowchart-v2-pointEnd" markerheight="8" markerunits="userSpaceOnUse" markerwidth="8" orient="auto" refx="5" refy="5" viewbox="0 0 10 10"><path class="arrowMarkerPath" d="M 0 0 L 10 5 L 0 10 z" style="stroke-width: 1; stroke-dasharray: 1, 0;"></path></marker><marker class="marker flowchart-v2" id="ragArchitecture_flowchart-v2-pointStart" markerheight="8" markerunits="userSpaceOnUse" markerwidth="8" orient="auto" refx="4.5" refy="5" viewbox="0 0 10 10"><path class="arrowMarkerPath" d="M 0 5 L 10 10 L 10 0 z" style="stroke-width: 1; stroke-dasharray: 1, 0;"></path></marker><marker class="marker flowchart-v2" id="ragArchitecture_flowchart-v2-circleEnd" markerheight="11" markerunits="userSpaceOnUse" markerwidth="11" orient="auto" refx="11" refy="5" viewbox="0 0 10 10"><circle class="arrowMarkerPath" cx="5" cy="5" r="5" style="stroke-width: 1; stroke-dasharray: 1, 0;"></circle></marker><marker class="marker flowchart-v2" id="ragArchitecture_flowchart-v2-circleStart" markerheight="11" markerunits="userSpaceOnUse" markerwidth="11" orient="auto" refx="-1" refy="5" viewbox="0 0 10 10"><circle class="arrowMarkerPath" cx="5" cy="5" r="5" style="stroke-width: 1; stroke-dasharray: 1, 0;"></circle></marker><marker class="marker cross flowchart-v2" id="ragArchitecture_flowchart-v2-crossEnd" markerheight="11" markerunits="userSpaceOnUse" markerwidth="11" orient="auto" refx="12" refy="5.2" viewbox="0 0 11 11"><path class="arrowMarkerPath" d="M 1,1 l 9,9 M 10,1 l -9,9" style="stroke-width: 2; stroke-dasharray: 1, 0;"></path></marker><marker class="marker cross flowchart-v2" id="ragArchitecture_flowchart-v2-crossStart" markerheight="11" markerunits="userSpaceOnUse" markerwidth="11" orient="auto" refx="-1" refy="5.2" viewbox="0 0 11 11"><path class="arrowMarkerPath" d="M 1,1 l 9,9 M 10,1 l -9,9" style="stroke-width: 2; stroke-dasharray: 1, 0;"></path></marker><g class="root"><g class="clusters"></g><g class="edgePaths"><path class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" d="M183.094,150.107L187.26,150.107C191.427,150.107,199.76,150.107,207.427,150.107C215.094,150.107,222.094,150.107,225.594,150.107L229.094,150.107" data-edge="true" data-et="edge" data-id="L_U_UI_0" data-points="W3sieCI6MTgzLjA5Mzc1LCJ5IjoxNTAuMTA2NjE4ODgxMjI1Nn0seyJ4IjoyMDguMDkzNzUsInkiOjE1MC4xMDY2MTg4ODEyMjU2fSx7IngiOjIzMy4wOTM3NSwieSI6MTUwLjEwNjYxODg4MTIyNTZ9XQ==" id="L_U_UI_0" marker-end="url(#ragArchitecture_flowchart-v2-pointEnd)" style=";"></path><path class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" d="M359.391,150.107L367.061,150.107C374.732,150.107,390.073,150.107,404.747,150.107C419.422,150.107,433.43,150.107,440.434,150.107L447.438,150.107" data-edge="true" data-et="edge" data-id="L_UI_API_0" data-points="W3sieCI6MzU5LjM5MDYyNSwieSI6MTUwLjEwNjYxODg4MTIyNTZ9LHsieCI6NDA1LjQxNDA2MjUsInkiOjE1MC4xMDY2MTg4ODEyMjU2fSx7IngiOjQ1MS40Mzc1LCJ5IjoxNTAuMTA2NjE4ODgxMjI1Nn1d" id="L_UI_API_0" marker-end="url(#ragArchitecture_flowchart-v2-pointEnd)" style=";"></path><path class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" d="M563.875,125.142L578.848,118.494C593.82,111.845,623.766,98.547,653.044,91.899C682.323,85.25,710.935,85.25,725.241,85.25L739.547,85.25" data-edge="true" data-et="edge" data-id="L_API_P_0" data-points="W3sieCI6NTYzLjg3NSwieSI6MTI1LjE0MjI4NDU5NTYyNTJ9LHsieCI6NjUzLjcxMDkzNzUsInkiOjg1LjI1fSx7IngiOjc0My41NDY4NzUsInkiOjg1LjI1fV0=" id="L_API_P_0" marker-end="url(#ragArchitecture_flowchart-v2-pointEnd)" style=";"></path><path class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" d="M953.875,85.25L962.581,85.25C971.286,85.25,988.698,85.25,1005.477,87.95C1022.256,90.649,1038.403,96.049,1046.477,98.748L1054.55,101.448" data-edge="true" data-et="edge" data-id="L_P_DB_0" data-points="W3sieCI6OTUzLjg3NSwieSI6ODUuMjV9LHsieCI6MTAwNi4xMDkzNzUsInkiOjg1LjI1fSx7IngiOjEwNTguMzQzNzUsInkiOjEwMi43MTYzNjYwODUyOTE1M31d" id="L_P_DB_0" marker-end="url(#ragArchitecture_flowchart-v2-pointEnd)" style=";"></path><path class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" d="M563.875,153.434L578.848,154.32C593.82,155.206,623.766,156.978,671.238,157.864C718.711,158.75,783.711,158.75,842.444,158.75C901.177,158.75,953.643,158.75,987.932,156.929C1022.22,155.109,1038.331,151.467,1046.387,149.647L1054.442,147.826" data-edge="true" data-et="edge" data-id="L_API_DB_0" data-points="W3sieCI6NTYzLjg3NSwieSI6MTUzLjQzMzU5MjQzMTk0NTA3fSx7IngiOjY1My43MTA5Mzc1LCJ5IjoxNTguNzV9LHsieCI6ODQ4LjcxMDkzNzUsInkiOjE1OC43NX0seyJ4IjoxMDA2LjEwOTM3NSwieSI6MTU4Ljc1fSx7IngiOjEwNTguMzQzNzUsInkiOjE0Ni45NDQyMDc0MDA1MTY3fV0=" id="L_API_DB_0" marker-end="url(#ragArchitecture_flowchart-v2-pointEnd)" style=";"></path><path class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" d="M1216.188,129.107L1220.354,129.107C1224.521,129.107,1232.854,129.107,1241.228,129.107C1249.602,129.107,1258.016,129.107,1262.223,129.107L1266.43,129.107" data-edge="true" data-et="edge" data-id="L_DB_W_0" data-points="W3sieCI6MTIxNi4xODc1LCJ5IjoxMjkuMTA2NjE4ODgxMjI1Nn0seyJ4IjoxMjQxLjE4NzUsInkiOjEyOS4xMDY2MTg4ODEyMjU2fSx7IngiOjEyNzAuNDI5Njg3NSwieSI6MTI5LjEwNjYxODg4MTIyNTZ9XQ==" id="L_DB_W_0" marker-end="url(#ragArchitecture_flowchart-v2-pointEnd)" style=";"></path><path class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" d="M1476.945,129.107L1497.209,129.107C1517.473,129.107,1558,129.107,1599.674,136.554C1641.347,144.002,1684.167,158.897,1705.577,166.345L1726.987,173.792" data-edge="true" data-et="edge" data-id="L_W_G_0" data-points="W3sieCI6MTQ3Ni45NDUzMTI1LCJ5IjoxMjkuMTA2NjE4ODgxMjI1Nn0seyJ4IjoxNTk4LjUyNzM0Mzc1LCJ5IjoxMjkuMTA2NjE4ODgxMjI1Nn0seyJ4IjoxNzMwLjc2NTAzNjM4Njk4NjQsInkiOjE3NS4xMDY2MTg4ODEyMjU2fV0=" id="L_W_G_0" marker-end="url(#ragArchitecture_flowchart-v2-pointEnd)" style=";"></path><path class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" d="M1834.105,175.107L1857.128,150.94C1880.151,126.773,1926.196,78.44,1960.446,55.215C1994.695,31.99,2017.147,33.874,2028.374,34.816L2039.6,35.758" data-edge="true" data-et="edge" data-id="L_G_T_0" data-points="W3sieCI6MTgzNC4xMDQ5MjM2OTE4NjA0LCJ5IjoxNzUuMTA2NjE4ODgxMjI1Nn0seyJ4IjoxOTcyLjI0MjE4NzUsInkiOjMwLjEwNjYxODg4MTIyNTU4Nn0seyJ4IjoyMDQzLjU4NTkzNzUsInkiOjM2LjA5MjU4NjQ1NzUzNTA2fV0=" id="L_G_T_0" marker-end="url(#ragArchitecture_flowchart-v2-pointEnd)" style=";"></path><path class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" d="M2043.586,59.982L2031.695,61.17C2019.805,62.357,1996.023,64.732,1956.823,65.919C1917.622,67.107,1863.003,67.107,1800.717,67.107C1738.431,67.107,1668.479,67.107,1596.03,67.107C1523.581,67.107,1448.634,67.107,1389.077,67.107C1329.521,67.107,1285.354,67.107,1257.769,71.424C1230.183,75.741,1219.179,84.375,1213.677,88.692L1208.175,93.01" data-edge="true" data-et="edge" data-id="L_T_DB_0" data-points="W3sieCI6MjA0My41ODU5Mzc1LCJ5Ijo1OS45ODIwNzg5Mjk5ODU3OX0seyJ4IjoxOTcyLjI0MjE4NzUsInkiOjY3LjEwNjYxODg4MTIyNTU5fSx7IngiOjE4MDguMzgyODEyNSwieSI6NjcuMTA2NjE4ODgxMjI1NTl9LHsieCI6MTU5OC41MjczNDM3NSwieSI6NjcuMTA2NjE4ODgxMjI1NTl9LHsieCI6MTM3My42ODc1LCJ5Ijo2Ny4xMDY2MTg4ODEyMjU1OX0seyJ4IjoxMjQxLjE4NzUsInkiOjY3LjEwNjYxODg4MTIyNTU5fSx7IngiOjEyMDUuMDI4MTIyMDc2MTAzNywieSI6OTUuNDc4NzQ0NzYzNjEwNDF9XQ==" id="L_T_DB_0" marker-end="url(#ragArchitecture_flowchart-v2-pointEnd)" style=";"></path><path class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" d="M1481.188,261.32L1500.744,261.32C1520.301,261.32,1559.414,261.32,1597.886,255.983C1636.357,250.646,1674.187,239.971,1693.102,234.634L1712.018,229.297" data-edge="true" data-et="edge" data-id="L_K_G_0" data-points="W3sieCI6MTQ4MS4xODc1LCJ5IjoyNjEuMzE5ODU2NjQzNjc2NzZ9LHsieCI6MTU5OC41MjczNDM3NSwieSI6MjYxLjMxOTg1NjY0MzY3Njc2fSx7IngiOjE3MTUuODY3MTg3NSwieSI6MjI4LjIxMTAxMjIxNjc3ODIyfV0=" id="L_K_G_0" marker-end="url(#ragArchitecture_flowchart-v2-pointEnd)" style=";"></path><path class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" d="M1900.898,180.027L1912.789,177.189C1924.68,174.351,1948.461,168.676,1976.732,165.838C2005.003,163,2037.763,163,2054.143,163L2070.523,163" data-edge="true" data-et="edge" data-id="L_G_AI_0" data-points="W3sieCI6MTkwMC44OTg0Mzc1LCJ5IjoxODAuMDI2ODczNDQ0NDI0MTV9LHsieCI6MTk3Mi4yNDIxODc1LCJ5IjoxNjN9LHsieCI6MjA3NC41MjM0Mzc1LCJ5IjoxNjN9XQ==" id="L_G_AI_0" marker-end="url(#ragArchitecture_flowchart-v2-pointEnd)" style=";"></path><path class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" d="M1848.577,229.107L1869.188,242.952C1889.799,256.797,1931.021,284.487,1962.87,300.69C1994.719,316.893,2017.195,321.609,2028.433,323.968L2039.671,326.326" data-edge="true" data-et="edge" data-id="L_G_R_0" data-points="W3sieCI6MTg0OC41NzczMTQ5NzIzOTEyLCJ5IjoyMjkuMTA2NjE4ODgxMjI1Nn0seyJ4IjoxOTcyLjI0MjE4NzUsInkiOjMxMi4xNzY0NzU1MjQ5MDIzNH0seyJ4IjoyMDQzLjU4NTkzNzUsInkiOjMyNy4xNDcyNTc3NjkxOTg0Nn1d" id="L_G_R_0" marker-end="url(#ragArchitecture_flowchart-v2-pointEnd)" style=";"></path><path class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" d="M2043.586,360.883L2031.695,361.474C2019.805,362.064,1996.023,363.245,1956.823,363.836C1917.622,364.426,1863.003,364.426,1800.717,364.426C1738.431,364.426,1668.479,364.426,1596.03,364.426C1523.581,364.426,1448.634,364.426,1389.077,364.426C1329.521,364.426,1285.354,364.426,1249.195,332.494C1213.036,300.562,1184.884,236.697,1170.808,204.765L1156.733,172.832" data-edge="true" data-et="edge" data-id="L_R_DB_0" data-points="W3sieCI6MjA0My41ODU5Mzc1LCJ5IjozNjAuODgzMDk1MTEyMDUxMn0seyJ4IjoxOTcyLjI0MjE4NzUsInkiOjM2NC40MjY0NzU1MjQ5MDIzNH0seyJ4IjoxODA4LjM4MjgxMjUsInkiOjM2NC40MjY0NzU1MjQ5MDIzNH0seyJ4IjoxNTk4LjUyNzM0Mzc1LCJ5IjozNjQuNDI2NDc1NTI0OTAyMzR9LHsieCI6MTM3My42ODc1LCJ5IjozNjQuNDI2NDc1NTI0OTAyMzR9LHsieCI6MTI0MS4xODc1LCJ5IjozNjQuNDI2NDc1NTI0OTAyMzR9LHsieCI6MTE1NS4xMTkwODk5NzU4ODYzLCJ5IjoxNjkuMTcyMTk1NzQ3MDAzNjN9XQ==" id="L_R_DB_0" marker-end="url(#ragArchitecture_flowchart-v2-pointEnd)" style=";"></path><path class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" d="M1058.344,151.947L1049.638,158.331C1040.932,164.715,1023.521,177.482,988.582,183.866C953.643,190.25,901.177,190.25,842.444,190.25C783.711,190.25,718.711,190.25,671.881,186.311C625.051,182.373,596.392,174.496,582.062,170.557L567.732,166.619" data-edge="true" data-et="edge" data-id="L_DB_API_0" data-points="W3sieCI6MTA1OC4zNDM3NSwieSI6MTUxLjk0NzQ5OTQ2MzQ2NjQ3fSx7IngiOjEwMDYuMTA5Mzc1LCJ5IjoxOTAuMjV9LHsieCI6ODQ4LjcxMDkzNzUsInkiOjE5MC4yNX0seyJ4Ijo2NTMuNzEwOTM3NSwieSI6MTkwLjI1fSx7IngiOjU2My44NzUsInkiOjE2NS41NTg0Mzg2NDc1MTA3fV0=" id="L_DB_API_0" marker-end="url(#ragArchitecture_flowchart-v2-pointEnd)" style=";"></path></g><g class="edgeLabels"><g><rect class="background" style="stroke: none"></rect></g><g><rect class="background" style="stroke: none"></rect></g><g><rect class="background" style="stroke: none"></rect></g><g><rect class="background" style="stroke: none"></rect></g><g><rect class="background" style="stroke: none"></rect></g><g><rect class="background" style="stroke: none"></rect></g><g><rect class="background" style="stroke: none"></rect></g><g><rect class="background" style="stroke: none"></rect></g><g class="edgeLabel"><g class="label" data-id="L_U_UI_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" dy="1.1em" x="0" y="-0.1em"></tspan></text></g></g><g class="edgeLabel" transform="translate(405.4140625, 150.1066188812256)"><g class="label" data-id="L_UI_API_0" transform="translate(-21.0234375, -11.5)"><g><rect class="background" height="23" style="" width="42.046875" x="-2" y="-1"></rect><text style="" y="-10.1"><tspan class="text-outer-tspan" dy="1.1em" x="0" y="-0.1em"><tspan class="text-inner-tspan" font-style="normal" font-weight="normal">HTTP</tspan></tspan></text></g></g></g><g class="edgeLabel" transform="translate(653.7109375, 85.25)"><g class="label" data-id="L_API_P_0" transform="translate(-64.8359375, -11.5)"><g><rect class="background" height="23" style="" width="129.671875" x="-2" y="-1"></rect><text style="" y="-10.1"><tspan class="text-outer-tspan" dy="1.1em" x="0" y="-0.1em"><tspan class="text-inner-tspan" font-style="normal" font-weight="normal">preview</tspan><tspan class="text-inner-tspan" font-style="normal" font-weight="normal"> hoặc</tspan><tspan class="text-inner-tspan" font-style="normal" font-weight="normal"> lưu</tspan></tspan></text></g></g></g><g class="edgeLabel" transform="translate(1006.109375, 85.25)"><g class="label" data-id="L_P_DB_0" transform="translate(-27.234375, -11.5)"><g><rect class="background" height="23" style="" width="54.46875" x="-2" y="-1"></rect><text style="" y="-10.1"><tspan class="text-outer-tspan" dy="1.1em" x="0" y="-0.1em"><tspan class="text-inner-tspan" font-style="normal" font-weight="normal">khi</tspan><tspan class="text-inner-tspan" font-style="normal" font-weight="normal"> lưu</tspan></tspan></text></g></g></g><g class="edgeLabel" transform="translate(848.7109375, 158.75)"><g class="label" data-id="L_API_DB_0" transform="translate(-28.41015625, -11.5)"><g><rect class="background" height="23" style="" width="56.8203125" x="-2" y="-1"></rect><text style="" y="-10.1"><tspan class="text-outer-tspan" dy="1.1em" x="0" y="-0.1em"><tspan class="text-inner-tspan" font-style="normal" font-weight="normal">tạo</tspan><tspan class="text-inner-tspan" font-style="normal" font-weight="normal"> job</tspan></tspan></text></g></g></g><g class="edgeLabel"><g class="label" data-id="L_DB_W_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" dy="1.1em" x="0" y="-0.1em"></tspan></text></g></g><g class="edgeLabel"><g class="label" data-id="L_W_G_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" dy="1.1em" x="0" y="-0.1em"></tspan></text></g></g><g class="edgeLabel"><g class="label" data-id="L_G_T_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" dy="1.1em" x="0" y="-0.1em"></tspan></text></g></g><g class="edgeLabel"><g class="label" data-id="L_T_DB_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" dy="1.1em" x="0" y="-0.1em"></tspan></text></g></g><g class="edgeLabel" transform="translate(1598.52734375, 261.31985664367676)"><g class="label" data-id="L_K_G_0" transform="translate(-92.33984375, -20.299999237060547)"><g><rect class="background" height="40.599998474121094" style="" width="184.6796875" x="-3" y="-1"></rect><text style="" y="-10.1"><tspan class="text-outer-tspan" dy="1.1em" x="0" y="-0.1em"><tspan class="text-inner-tspan" font-style="normal" font-weight="normal">prefetch</tspan><tspan class="text-inner-tspan" font-style="normal" font-weight="normal"> trước</tspan><tspan class="text-inner-tspan" font-style="normal" font-weight="normal"> specialist</tspan></tspan><tspan class="text-outer-tspan" dy="1.1em" x="0" y="1em"><tspan class="text-inner-tspan" font-style="normal" font-weight="normal">và</tspan><tspan class="text-inner-tspan" font-style="normal" font-weight="normal"> advisor</tspan></tspan></text></g></g></g><g class="edgeLabel" transform="translate(1972.2421875, 163)"><g class="label" data-id="L_G_AI_0" transform="translate(-46.34375, -11.5)"><g><rect class="background" height="23" style="" width="92.6875" x="-2" y="-1"></rect><text style="" y="-10.1"><tspan class="text-outer-tspan" dy="1.1em" x="0" y="-0.1em"><tspan class="text-inner-tspan" font-style="normal" font-weight="normal">mode</tspan><tspan class="text-inner-tspan" font-style="normal" font-weight="normal"> online</tspan></tspan></text></g></g></g><g class="edgeLabel"><g class="label" data-id="L_G_R_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" dy="1.1em" x="0" y="-0.1em"></tspan></text></g></g><g class="edgeLabel"><g class="label" data-id="L_R_DB_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" dy="1.1em" x="0" y="-0.1em"></tspan></text></g></g><g class="edgeLabel"><g class="label" data-id="L_DB_API_0" transform="translate(0, 0)"><text y="-10.1"><tspan class="text-outer-tspan" dy="1.1em" x="0" y="-0.1em"></tspan></text></g></g></g><g class="nodes"><g class="node default" id="flowchart-U-0" transform="translate(95.546875, 150.1066188812256)"><rect class="basic label-container" height="54" style="" width="175.09375" x="-87.546875" y="-27"></rect><g class="label" style="" transform="translate(-57.546875, -12)"><rect></rect><foreignobject height="24" width="115.09375"><div style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel"><p>Người phân tích</p></span></div></foreignobject></g></g><g class="node default" id="flowchart-UI-1" transform="translate(296.2421875, 150.1066188812256)"><rect class="basic label-container" height="54" style="" width="126.296875" x="-63.1484375" y="-27"></rect><g class="label" style="" transform="translate(-33.1484375, -12)"><rect></rect><foreignobject height="24" width="66.296875"><div style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel"><p>Streamlit</p></span></div></foreignobject></g></g><g class="node default" id="flowchart-API-3" transform="translate(507.65625, 150.1066188812256)"><rect class="basic label-container" height="54" style="" width="112.4375" x="-56.21875" y="-27"></rect><g class="label" style="" transform="translate(-26.21875, -12)"><rect></rect><foreignobject height="24" width="52.4375"><div style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel"><p>FastAPI</p></span></div></foreignobject></g></g><g class="node default" id="flowchart-P-5" transform="translate(848.7109375, 85.25)"><rect class="basic label-container" height="54" style="" width="210.328125" x="-105.1640625" y="-27"></rect><g class="label" style="" transform="translate(-75.1640625, -12)"><rect></rect><foreignobject height="24" width="150.328125"><div style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel"><p>Bộ đọc và chuẩn hóa</p></span></div></foreignobject></g></g><g class="node default" id="flowchart-DB-7" transform="translate(1137.265625, 129.1066188812256)"><path class="basic label-container" d="M0,13.951497072146726 a78.921875,13.951497072146726 0,0,0 157.84375,0 a78.921875,13.951497072146726 0,0,0 -157.84375,0 l0,52.95149707214672 a78.921875,13.951497072146726 0,0,0 157.84375,0 l0,-52.95149707214672" style="" transform="translate(-78.921875, -40.42724560822009)"></path><g class="label" style="" transform="translate(-71.421875, -2)"><rect></rect><foreignobject height="24" width="142.84375"><div style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel"><p>PostgreSQL / SQLite</p></span></div></foreignobject></g></g><g class="node default" id="flowchart-W-11" transform="translate(1373.6875, 129.1066188812256)"><rect class="basic label-container" height="54" style="" width="206.515625" x="-103.2578125" y="-27"></rect><g class="label" style="" transform="translate(-73.2578125, -12)"><rect></rect><foreignobject height="24" width="146.515625"><div style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel"><p>Worker của backend</p></span></div></foreignobject></g></g><g class="node default" id="flowchart-G-13" transform="translate(1808.3828125, 202.1066188812256)"><rect class="basic label-container" height="54" style="" width="185.03125" x="-92.515625" y="-27"></rect><g class="label" style="" transform="translate(-62.515625, -12)"><rect></rect><foreignobject height="24" width="125.03125"><div style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel"><p>Đồ thị LangGraph</p></span></div></foreignobject></g></g><g class="node default" id="flowchart-T-15" transform="translate(2173.5859375, 47)"><rect class="basic label-container" height="78" style="" width="260" x="-130" y="-39"></rect><g class="label" style="" transform="translate(-100, -24)"><rect></rect><foreignobject height="48" width="200"><div style="display: table; white-space: break-spaces; line-height: 1.5; max-width: 200px; text-align: center; width: 200px;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel"><p>Công cụ truy vấn và luật Python</p></span></div></foreignobject></g></g><g class="node default" id="flowchart-K-18" transform="translate(1373.6875, 261.31985664367676)"><path class="basic label-container" d="M0,15.808823529411764 a107.5,15.808823529411764 0,0,0 215,0 a107.5,15.808823529411764 0,0,0 -215,0 l0,78.80882352941177 a107.5,15.808823529411764 0,0,0 215,0 l0,-78.80882352941177" style="" transform="translate(-107.5, -55.21323529411765)"></path><g class="label" style="" transform="translate(-100, -14)"><rect></rect><foreignobject height="48" width="200"><div style="display: table; white-space: break-spaces; line-height: 1.5; max-width: 200px; text-align: center; width: 200px;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel"><p>Knowledge SQL và Qdrant theo snapshot</p></span></div></foreignobject></g></g><g class="node default" id="flowchart-AI-21" transform="translate(2173.5859375, 163)"><rect class="basic label-container" height="54" style="" width="198.125" x="-99.0625" y="-27"></rect><g class="label" style="" transform="translate(-69.0625, -12)"><rect></rect><foreignobject height="24" width="138.125"><div style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel"><p>Gemini / DeepSeek</p></span></div></foreignobject></g></g><g class="node default" id="flowchart-R-23" transform="translate(2173.5859375, 354.42647552490234)"><rect class="basic label-container" height="78" style="" width="260" x="-130" y="-39"></rect><g class="label" style="" transform="translate(-100, -24)"><rect></rect><foreignobject height="48" width="200"><div style="display: table; white-space: break-spaces; line-height: 1.5; max-width: 200px; text-align: center; width: 200px;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel"><p>Kết quả, đề xuất, cảnh báo</p></span></div></foreignobject></g></g></g></g></g></svg>
+<h2 id="2-kiến-trúc-và-trải-nghiệm-người-dùng">2. Kiến trúc và trải nghiệm người dùng</h2>
+<pre><code class="language-mermaid"><div class="mermaid">flowchart LR
+  U[Người phân tích] --> UI[Streamlit]
+  UI -->|HTTP| API[FastAPI]
+  API -->|preview hoặc lưu| P[Bộ đọc và chuẩn hóa]
+  P -->|khi lưu| DB[(PostgreSQL / SQLite)]
+  API -->|tạo job| DB
+  DB --> W[Worker của backend]
+  W --> G[Đồ thị LangGraph]
+  G --> T[Công cụ truy vấn và luật Python]
+  T --> DB
+  K[(Knowledge SQL và Qdrant theo snapshot)] -->|prefetch trước specialist và advisor| G
+  G -->|mode online| AI[Gemini / DeepSeek]
+  G --> R[Kết quả, đề xuất, cảnh báo]
+  R --> DB
+  DB --> API
+</div></code></pre>
 <p><strong>Các service của Compose.</strong> <code>frontend</code> chạy Streamlit, nhận thao tác và gọi API qua <code>http://api:8000</code> trong mạng Docker. <code>api</code> chạy Uvicorn/FastAPI, chứa parser, nghiệp vụ và worker. <code>db</code> chạy PostgreSQL 16, giữ dữ liệu trên volume. Khóa provider được đọc ở backend. UI có trạng thái tạm theo phiên trình duyệt như tệp đang chọn, bộ lọc, cache preview và ID job đang mở. Dataset và điều tra đã ghi tồn tại trong DB sau khi làm mới trang. Build image sao chép mã ứng dụng và cài thư viện. Tệp trong <code>testcase/</code> đi vào ứng dụng khi người dùng nhập hoặc script verification nạp chúng.</p>
 <table>
 <thead>
@@ -469,7 +507,7 @@ code {
 </tr>
 </tbody>
 </table>
-<h3 id="21-bon-man-hinh-va-nguon-cua-tung-con-so">2.1. Bốn màn hình và nguồn của từng con số</h3>
+<h3 id="21-bốn-màn-hình-và-nguồn-của-từng-con-số">2.1. Bốn màn hình và nguồn của từng con số</h3>
 <p>Giao diện lấy cảm hứng từ cách quan sát sự kiện của Wazuh. Dashboard ở đây được dựng bằng Streamlit và Altair trên dữ liệu FastAPI truy vấn từ SQL. Khi trình bày đồ án, có thể gọi Wazuh là tham chiếu bố cục. Frontend, api và db là ba service cơ sở. Profile RAG thêm Qdrant trong mạng nội bộ của từng project Compose. Các luật và tác tử mô tả trong sổ tay do backend Python của dự án thực hiện.</p>
 <table>
 <thead>
@@ -506,11 +544,11 @@ code {
 <p><strong>Luồng xem lại.</strong> Chọn dòng ở nhật ký → mở cuộc điều tra → tìm evidence theo mã hoặc nguồn → xem normalized và raw. Tab báo cáo cho tải Markdown và JSON. Markdown phù hợp để đọc và trình bày. JSON thuận tiện kiểm lại danh sách evidence, thời gian, ngân sách, quan hệ và kế hoạch. Render kết quả cũ đọc dữ liệu đã lưu. Thao tác mở báo cáo không cần gọi lại provider.</p>
 <p><a href="../product/frontend/app.py">Mã điều khiển màn hình</a> · <a href="../product/frontend/import_ui.py">Màn hình nhập</a> · <a href="../product/app/services/overview.py">Truy vấn tổng quan</a></p>
 <p><a id="nhap-log"></a></p>
-<h2 id="3-pipeline-nhap-log">3. Pipeline nhập log</h2>
-<h3 id="31-tu-tep-en-mot-hang-event">3.1. Từ tệp đến một hàng Event</h3>
+<h2 id="3-pipeline-nhập-log">3. Pipeline nhập log</h2>
+<h3 id="31-từ-tệp-đến-một-hàng-event">3.1. Từ tệp đến một hàng Event</h3>
 <p><code>LogImport</code> nhận luồng bytes, tên và loại nguồn do người dùng chọn. <code>identify</code> xem phần đầu và dấu hiệu cấu trúc như chữ ký/đuôi, header TSV, header IIS, hình dạng dòng Apache hoặc các khóa trong JSON. Trong một số nhánh, đuôi tệp quyết định parser thử trước, sau đó parser xác thực nội dung. <code>summarize</code> duyệt các hàng, tính số lượng, min/max UTC, tập host/IP, số bản ghi thiếu giờ xác định. Upload gọi cùng logic với preview. Sau khi kiểm tra, backend duyệt lại để insert theo lô 250, giữ nguyên tính nguyên tử của <strong>một tệp</strong>. Các tệp khác nhau trong cùng lượt UI có giao dịch riêng.</p>
 <p>Mỗi parser đưa về cùng giao diện nội bộ gồm <strong>vị trí bản ghi, thời gian UTC, host, loại event, mô tả, trường chuẩn hóa, nội dung gốc và nguồn thực tế</strong>. Nhờ vậy detector dùng <code>source_ip</code> thống nhất dù bên Windows tên trường là <code>SourceIp</code> và bên Zeek là <code>id.orig_h</code>. <code>record_index</code> có thể là số dòng vật lý, vị trí trong mảng JSON hoặc thứ tự event trong EVTX/XML. Dùng đúng loại vị trí khi so với tệp. <code>raw</code> giữ biểu diễn mà parser cung cấp, có thể là dòng nguyên bản, dict gốc, hoặc dữ liệu XML đã tách trường. Muốn đối chứng đến từng byte hãy giữ riêng file gốc khớp SHA-256.</p>
-<h3 id="32-nhung-nguon-thuc-su-uoc-ho-tro">3.2. Những nguồn thực sự được hỗ trợ</h3>
+<h3 id="32-những-nguồn-thực-sự-được-hỗ-trợ">3.2. Những nguồn thực sự được hỗ trợ</h3>
 <table>
 <thead>
 <tr>
@@ -573,12 +611,12 @@ code {
 </tbody>
 </table>
 <p><strong>Ánh xạ trường khi gặp JSON lạ.</strong> Trong cấu hình nguồn từng tệp, bên trái là tên chuẩn hệ thống cần, bên phải là tên hoặc đường dẫn trong bản ghi. Ví dụ dưới đây áp dụng nếu <code>time_utc</code> thực sự biểu thị UTC. Chọn nguồn Sysmon để thể hiện kiến thức của người nhập về nguồn gốc. Trường cùng tên nguyên văn được xét trước đường dẫn có dấu chấm. Khi thiếu đường dẫn hoặc dữ liệu gốc xung đột với giá trị ánh xạ, parser trả lỗi. Ánh xạ thay tên/trích trường, không suy ra dữ liệu bị thiếu.</p>
-<pre><code class="language-json">{"Computer":"host.name","EventID":"event.code","UtcTime":"time_utc"}
-</code></pre>
+<pre class="hljs"><code><div><span class="hljs-punctuation">{</span><span class="hljs-attr">&quot;Computer&quot;</span><span class="hljs-punctuation">:</span><span class="hljs-string">&quot;host.name&quot;</span><span class="hljs-punctuation">,</span><span class="hljs-attr">&quot;EventID&quot;</span><span class="hljs-punctuation">:</span><span class="hljs-string">&quot;event.code&quot;</span><span class="hljs-punctuation">,</span><span class="hljs-attr">&quot;UtcTime&quot;</span><span class="hljs-punctuation">:</span><span class="hljs-string">&quot;time_utc&quot;</span><span class="hljs-punctuation">}</span>
+</div></code></pre>
 <p><strong>Nhận diện trùng.</strong> Preview tính SHA-256 trên bytes của tệp. Lúc lưu, chế độ dùng lại so <strong>hash + nguồn + ánh xạ trường</strong>. Cùng bytes nhưng chọn hai đường dẫn khác nhau có thể đại diện hai cách diễn giải và tạo dataset khác. PostgreSQL dùng advisory lock khi lưu có yêu cầu dùng lại, SQLite dùng giao dịch ghi tương ứng. UI giữ receipt gồm các tệp thực sự đã lưu/dùng lại. Phép so này không phát hiện hai biểu diễn tương đương về mặt nội dung, ví dụ XML và JSONL của cùng một lượt thu.</p>
 <p><strong>Giới hạn dung lượng có hai tầng.</strong> Streamlit cấu hình <code>maxUploadSize=100</code> ở frontend. Backend dùng <code>MAX_UPLOAD_BYTES</code> mặc định 5.000.000 byte, <code>MAX_WINDOWS_UPLOAD_BYTES</code> mặc định 100 MiB cho những nhánh Windows đủ điều kiện, gồm EVTX, OTRF Windows, Windows JSONL có cấu trúc được nhận diện và XML. Một document JSON lớn chứa mảng vẫn có thể đi qua giới hạn chung. <code>.json</code> không tự động đồng nghĩa 100 MiB. Dung lượng upload, số tệp một lượt và số bản ghi được phân tích là ba giới hạn khác nhau.</p>
 <p><a href="../product/app/ingestion/upload.py">Mã nhận diện, map và kiểm tra</a> · <a href="../product/app/ingestion/windows_logs.py">Nguồn Windows</a> · <a href="../product/app/ingestion/zeek_parser.py">Nguồn Zeek</a> · <a href="../product/frontend/.streamlit/config.toml">Cấu hình UI</a></p>
-<h3 id="33-tu-ien-truong-e-oc-song-song-windows-zeek-va-dashboard">3.3. Từ điển trường để đọc song song Windows, Zeek và dashboard</h3>
+<h3 id="33-từ-điển-trường-để-đọc-song-song-windows-zeek-và-dashboard">3.3. Từ điển trường để đọc song song Windows, Zeek và dashboard</h3>
 <table>
 <thead>
 <tr>
@@ -639,12 +677,12 @@ code {
 </tr>
 </tbody>
 </table>
-<p><strong>Ví dụ đọc một nguồn qua ba lớp.</strong> Một kết nối gửi từ Windows có <code>SourcePort="51432"</code> và <code>Protocol="TCP"</code>. Sau chuẩn hóa, cổng là số nguyên <code>51432</code> và giao thức là <code>tcp</code>. Ở một dòng Zeek conn JSON, <code>id.orig_p</code> phải là số nguyên hợp lệ. Với Zeek TSV, header kiểu <code>port</code> khiến parser chuyển cột sang số. Cả hai cuối cùng có thể so sánh bằng nhau. Nếu mở tab bằng chứng thấy hai số giống nhau nhưng không có flow match, kiểm ba trường còn lại, chiều, UTC và coverage. Ví dụ này cũng giải thích vì sao hai file có cùng chữ “Sysmon” hoặc “Zeek” vẫn cần parser khác nhau.</p>
+<p><strong>Ví dụ đọc một nguồn qua ba lớp.</strong> Một kết nối gửi từ Windows có <code>SourcePort=&quot;51432&quot;</code> và <code>Protocol=&quot;TCP&quot;</code>. Sau chuẩn hóa, cổng là số nguyên <code>51432</code> và giao thức là <code>tcp</code>. Ở một dòng Zeek conn JSON, <code>id.orig_p</code> phải là số nguyên hợp lệ. Với Zeek TSV, header kiểu <code>port</code> khiến parser chuyển cột sang số. Cả hai cuối cùng có thể so sánh bằng nhau. Nếu mở tab bằng chứng thấy hai số giống nhau nhưng không có flow match, kiểm ba trường còn lại, chiều, UTC và coverage. Ví dụ này cũng giải thích vì sao hai file có cùng chữ “Sysmon” hoặc “Zeek” vẫn cần parser khác nhau.</p>
 <p><strong>Dấu hiệu phân biệt lỗi dữ liệu với khoảng trống thu thập.</strong> Preview thất bại do cổng ngoài khoảng 0–65535 là lỗi kiểu/giá trị đầu vào. Preview thành công nhưng không có Sysmon 3 có thể do cấu hình thu hoặc do thật sự không có event loại này trong khoảng đã xuất. Khi đã có Sysmon 3 và Zeek conn mà chưa có match, kiểm năm trường và UTC trước khi thay parser.</p>
 <p><a href="../product/app/ingestion/normalize.py">Chuẩn hóa trường Sysmon</a> · <a href="../product/app/ingestion/zeek_parser.py">Đọc và kiểm kiểu trường Zeek</a></p>
 <p><a id="du-lieu"></a></p>
-<h2 id="4-co-so-du-lieu-job-va-pham-vi-bang-chung">4. Cơ sở dữ liệu, job và phạm vi bằng chứng</h2>
-<h3 id="41-tai-sao-can-ca-bang-quan-he-lan-cot-json">4.1. Tại sao cần cả bảng quan hệ lẫn cột JSON?</h3>
+<h2 id="4-cơ-sở-dữ-liệu-job-và-phạm-vi-bằng-chứng">4. Cơ sở dữ liệu, job và phạm vi bằng chứng</h2>
+<h3 id="41-tại-sao-cần-cả-bảng-quan-hệ-lẫn-cột-json">4.1. Tại sao cần cả bảng quan hệ lẫn cột JSON?</h3>
 <table>
 <thead>
 <tr>
@@ -693,7 +731,7 @@ code {
 </table>
 <p>Trường thường dùng để lọc được tách thành cột có kiểu và chỉ mục. Dữ liệu từng nguồn khác nhau nên một phần nằm trong JSON. Ví dụ hai log cùng có IP đích nhưng Zeek TLS có <code>server_name</code> còn Sysmon có <code>ProcessGuid</code>. Nhờ có cả raw và normalized, có thể truy vấn thống nhất và vẫn kiểm tra được cách diễn giải. <code>event_source</code> dùng <code>coalesce</code> giữa nguồn ở hàng event và nguồn dataset để đọc được dữ liệu cũ chưa có nguồn riêng từng hàng.</p>
 <p><strong>Khởi động và nâng schema.</strong> FastAPI lifespan gọi khởi tạo DB và worker. <code>migrate</code> tạo bảng chưa có, kiểm tra cột trước khi thêm, tạo index và thực hiện backfill Sysmon cũ theo lô 500. Nếu bản ghi cũ chứa trường tùy chọn sai kiểu, backfill có thể để normalized rỗng và giữ raw. PostgreSQL dùng khóa theo giao dịch để tránh hai tiến trình cùng migrate. <code>create_all</code> tự nó không bổ sung cột vào bảng đã tồn tại, vì vậy khi thêm trường cần xem cả model lẫn migration.</p>
-<h3 id="42-tu-yeu-cau-cua-ui-toi-ket-qua-ben-vung">4.2. Từ yêu cầu của UI tới kết quả bền vững</h3>
+<h3 id="42-từ-yêu-cầu-của-ui-tới-kết-quả-bền-vững">4.2. Từ yêu cầu của UI tới kết quả bền vững</h3>
 <ul>
 <li><code>create_job</code> kiểm tra mode hiệu lực, dataset có tồn tại và giới hạn số job đang chờ/chạy. Request lưu cả bộ lọc. Snapshot ghi mode, chiến lược, model, hạn mức bản ghi/công cụ, thời gian và tham số beacon. Đây là thông tin giải thích kết quả lịch sử. Mã luật, toàn bộ phiên bản thư viện và mọi biến môi trường không được đóng gói vào từng job. Thí nghiệm cần lưu thêm phiên bản mã.</li>
 <li>Gọi endpoint nền tạo trạng thái <code>queued</code>. Vòng worker quét khoảng 0,5 giây mỗi nhịp, chọn job cũ trước theo số chỗ trống. <code>claim_job</code> chỉ chuyển sang <code>running</code> nếu trạng thái trước đó còn là queued. Một cập nhật thành công nghĩa là worker đã nhận quyền xử lý.</li>
@@ -702,7 +740,7 @@ code {
 <li>Khi ghi kết quả, backend kiểm tra lại status và owner trong giao dịch. Job, các finding và alert đủ điều kiện được cập nhật nhất quán. Ngoại lệ nghiệp vụ đi tới <code>failed</code>, <code>timed_out</code> hoặc <code>cancelled</code> tùy trường hợp. Một specialist lỗi provider vẫn có thể trả trạng thái chưa hoàn tất để cả job tiếp tục bằng luật và playbook.</li>
 <li>Endpoint đồng bộ <code>/investigate</code> nhận job rồi chạy ngay với owner của yêu cầu. Nó thuận tiện cho script và TestClient. UI dùng endpoint nền để người dùng theo dõi tiến độ mà không phải giữ một request HTTP dài.</li>
 </ul>
-<h3 id="43-scope-phep-loc-va-lay-mau">4.3. Scope, phép lọc và lấy mẫu</h3>
+<h3 id="43-scope-phép-lọc-và-lấy-mẫu">4.3. Scope, phép lọc và lấy mẫu</h3>
 <p><code>InvestigationRequest</code> hợp nhất <code>dataset_id</code> cũ và <code>dataset_ids</code>, bỏ trùng, xác thực UUID và giới hạn 1–20 dataset. Hai biên thời gian phải có timezone. Start ≤ end, hai đầu được tính vào truy vấn. Host và IP là tiêu chí thu hẹp. Danh sách mapping nhận host, IP, start, end, cho phép IP đổi chủ theo thời gian. <code>benign_destinations</code> là ngữ cảnh người vận hành cung cấp. <code>asset_criticality</code> là mức quan trọng của tài sản.</p>
 <table>
 <thead>
@@ -744,8 +782,8 @@ code {
 <p>Khi scope có cả Sysmon và Zeek conn, backend còn đo min/max của <strong>Sysmon ID 3</strong> và <strong>Zeek conn</strong> trên phạm vi trước lấy mẫu. Nếu hai khoảng tách nhau quá 2 giây thì không tồn tại cặp phù hợp cửa sổ 2 giây trong phạm vi đó. Nếu hai khoảng giao nhau, vẫn phải so từng cặp. Tập mẫu có thể bỏ lỡ cặp thật.</p>
 <p><a href="../product/app/db/models.py">Schema lưu trữ</a> · <a href="../product/app/db/migrations.py">Migration</a> · <a href="../product/app/services/investigations.py">Vòng đời job</a> · <a href="../product/app/tools/shared.py">Lọc và cấp ngân sách mẫu</a></p>
 <p><a id="tac-tu"></a></p>
-<h2 id="5-tac-tu-o-thi-va-co-che-dung-mo-hinh">5. Tác tử, đồ thị và cơ chế dùng mô hình</h2>
-<h3 id="51-ai-ra-quyet-inh-gi">5.1. Ai ra quyết định gì?</h3>
+<h2 id="5-tác-tử-đồ-thị-và-cơ-chế-dùng-mô-hình">5. Tác tử, đồ thị và cơ chế dùng mô hình</h2>
+<h3 id="51-ai-ra-quyết-định-gì">5.1. Ai ra quyết định gì?</h3>
 <table>
 <thead>
 <tr>
@@ -793,7 +831,7 @@ code {
 </tbody>
 </table>
 <p><code>route</code> là nhãn tổng quát. Hiện supervisor có thể ghi <code>persistence+c2+correlation</code> khi chỉ có Zeek. Danh sách <code>plan</code> và <code>tool_trace</code> mới cho biết bước nào có chạy. Chỉ Windows Event Log ngoài Sysmon hoặc web access có thể cho <code>evidence_only</code>. Tập rỗng có thể cho <code>insufficient_evidence</code>. Dấu vết TLS được tra ở nhóm bổ trợ. Riêng việc có mặt TLS đã được xem là có nguồn Zeek để lập kế hoạch, nhưng điều kiện của từng luật vẫn xét đúng loại event.</p>
-<h3 id="52-mode-va-strategy-la-hai-truc-khac-nhau">5.2. Mode và strategy là hai trục khác nhau</h3>
+<h3 id="52-mode-và-strategy-là-hai-trục-khác-nhau">5.2. Mode và strategy là hai trục khác nhau</h3>
 <table>
 <thead>
 <tr>
@@ -824,7 +862,7 @@ code {
 </tr>
 </tbody>
 </table>
-<h3 id="53-cac-cong-cu-ma-backend-cap-cho-agent">5.3. Các công cụ mà backend cấp cho agent</h3>
+<h3 id="53-các-công-cụ-mà-backend-cấp-cho-agent">5.3. Các công cụ mà backend cấp cho agent</h3>
 <ul>
 <li><strong>query_events</strong> trả evidence trong scope và có thể lọc theo nguồn đã cho phép. Công cụ giữ cache của cuộc điều tra để các agent có thể làm việc trên cùng tập mẫu. Mô hình không được cung cấp một hàm SQL tự do để chọn dataset khác.</li>
 <li><strong>process_tree</strong> lấy các event tạo tiến trình, dùng <code>ProcessGuid</code> và <code>ParentProcessGuid</code> trong cùng host để nối đến evidence cha. PID có thể được dùng lại qua thời gian nên việc có PID giống nhau tự nó chưa đủ.</li>
@@ -832,7 +870,7 @@ code {
 <li><strong>attack_lookup</strong> tách token từ truy vấn, đếm giao token với ID, tên và từ khóa của corpus, sắp giảm điểm, hòa thì theo mã, lấy tối đa 5. Corpus <code>curated-2026-11-12</code> có 5 kỹ thuật. Kết quả ghi nguồn MITRE, phiên bản, ngày review và trạng thái mapping candidate. Việc thêm kiến thức ở đây không tự sinh detector tương ứng.</li>
 </ul>
 <p><strong>knowledge_search</strong> là tool đọc bổ sung của specialist khi bật RAG. Backend kiểm đối số, budget và snapshot của job. Prefetch có trigger riêng và diễn ra trước lần gọi provider đầu tiên dù model không yêu cầu tool.</p>
-<h3 id="54-mot-luot-goi-deepseekgemini-dien-ra-nhu-the-nao">5.4. Một lượt gọi DeepSeek/Gemini diễn ra như thế nào?</h3>
+<h3 id="54-một-lượt-gọi-deepseekgemini-diễn-ra-như-thế-nào">5.4. Một lượt gọi DeepSeek/Gemini diễn ra như thế nào?</h3>
 <ol>
 <li><code>interpret</code> kiểm mode, khóa và ngân sách. <code>prioritized_events</code> ưu tiên bằng chứng gắn với findings và một số liên kết trước khi cắt tập trình bày. <code>_compact</code> loại raw/event_data khỏi biểu diễn gửi chuyên gia, giới hạn số phần tử và độ dài chuỗi. Các trường được chọn như tên máy, IP, dòng lệnh, mô tả vẫn có thể đi đến provider.</li>
 <li>Specialist gửi vai trò, scope, context, một tập evidence và coverage. Prompt yêu cầu coi chuỗi log là dữ liệu không đáng tin, diễn giải bằng tiếng Việt, nêu khả năng lành tính, giới hạn và trích ID. Một số thống kê chỉ gửi các ID đại diện để giảm tải.</li>
@@ -844,9 +882,9 @@ code {
 <p><strong>Kiểm chứng đến đâu?</strong> Khi một ID hợp lệ, có thể mở lại bản ghi đã được viện dẫn. Backend không tự xác minh rằng mọi câu do mô hình viết đều suy ra được từ nội dung đó. Nếu AI nhận định đáng nghi nhưng bộ luật có 0 finding, hãy đọc nguyên bằng chứng, ghi nhận nhận định như giả thuyết và đối chiếu tiêu chí tạo cảnh báo. Mức ưu tiên và alert đi theo rubric của backend.</p>
 <p><a href="../product/app/services/workflow.py">Điều phối</a> · <a href="../product/app/agents/specialists.py">Specialist</a> · <a href="../product/app/agents/provider_runtime.py">Ngân sách/provider</a> · <a href="../product/app/agents/response_agent.py">Advisor</a></p>
 <p><a id="rag-mitre"></a></p>
-<h3 id="55-rag-va-mitre-attck-trong-o-an">5.5. RAG và MITRE ATT&amp;CK trong đồ án</h3>
+<h3 id="55-rag-và-mitre-attck-trong-đồ-án">5.5. RAG và MITRE ATT&amp;CK trong đồ án</h3>
 <p>Khi đọc một kết quả, hãy bắt đầu bằng câu hỏi nào cần log và câu hỏi nào cần tài liệu. “Tiến trình nào vừa ghi giá trị registry?” cần event trong dataset và cửa sổ UTC đã chọn. “Sysmon Event ID 13 mô tả thao tác gì?” có thể đối chiếu tài liệu Microsoft. RAG đưa đoạn tài liệu phù hợp vào lượt sinh nhận định hoặc đề xuất. Detector, verifier, rubric và alert vẫn đọc dữ liệu điều tra qua luồng ở mục 4–7.</p>
-<h4 id="kho-tri-thuc-luu-nhung-gi">Kho tri thức lưu những gì?</h4>
+<h4 id="kho-tri-thức-lưu-những-gì">Kho tri thức lưu những gì?</h4>
 <p>Bản verification ngày 01/12/2026 có 209 tài liệu thuộc năm nguồn. Có 154 object kỹ thuật/mitigation của Enterprise ATT&amp;CK, 34 định nghĩa artifact Windows, 6 mô tả event Sysmon, 8 tài liệu stream/bảng trường Zeek và 7 playbook nội bộ. Trong 362 quan hệ có quan hệ STIX và candidate mapping nội bộ. Tactic là metadata của object, không được tính như một detector. WMI, Amcache và Prefetch có thể hiện ở màn hình tài liệu dù hệ thống chỉ chạy bảy luật ở mục 6.</p>
 <table>
 <thead>
@@ -879,11 +917,11 @@ code {
 </tbody>
 </table>
 <p>CLI quản trị thu raw vào file theo SHA-256 và ghi lock. Kết hợp source/native ID xác định tài liệu; hash record xác định version. Chunk UUID gắn với nội dung và version. Khi nạp hybrid, tokenizer thuộc đúng encoder tạo 265 chunk cho snapshot E5 đã đo. Snapshot SQL giữ membership của các chunk và quan hệ. Active pointer đổi trong transaction sau khi các vector đã đủ, đúng dimension và truy được. SQLite và PostgreSQL cùng dùng các bảng knowledge riêng. Cập nhật corpus, rollback hoặc mở job cũ đều có thể lần theo phiên bản. <a href="RAG_ARCHITECTURE.md">Cấu trúc dữ liệu</a> · <a href="../product/knowledge/README.md">Registry và attribution</a></p>
-<h4 id="bo-truy-xuat-tra-ket-qua-theo-cach-nao">Bộ truy xuất trả kết quả theo cách nào?</h4>
+<h4 id="bộ-truy-xuất-trả-kết-quả-theo-cách-nào">Bộ truy xuất trả kết quả theo cách nào?</h4>
 <p>Tra cứu ATT&amp;CK cũ dùng năm bản ghi <em>curated-2026-11-12</em>, đếm token khớp và trả tối đa năm mục. Màn hình <strong>Theo dõi → Tra cứu ATT&amp;CK</strong> và tool <strong>attack_lookup</strong> giữ đường này.</p>
 <p>Màn hình <strong>Kho tri thức/RAG</strong> dùng dịch vụ mới. Exact khớp ID như T1547.001, rule ID, tên artifact hoặc cặp provider/event. BM25 xếp hạng từ khóa trong các chunk thỏa filter. Dense mã hóa query tại máy bằng cùng model/revision/pooling với snapshot rồi tìm cosine trong Qdrant. Hybrid hợp nhất hai danh sách bằng RRF, cộng 1/(60 + vị trí) cho mỗi danh sách có chứa chunk; hạng đầu tiên là 1. Exact có ưu tiên riêng. Kết quả lấy tối đa hai chunk mỗi document và dẫn revision, locator, excerpt. Điểm retrieval chỉ phục vụ xếp thứ tự tài liệu. Rubric triage ở mục 7 tiếp tục quyết định mức ưu tiên điều tra.</p>
 <p>Với câu “khóa tự chạy Windows”, glossary bổ sung từ khóa registry/run keys. Ở smoke E5 đã chạy, kết quả đầu là <strong>mitre_enterprise:T1547.001</strong>. Câu “WMI” trả <strong>windows_artifacts:WMIServices</strong>. Với “Sysmon Event ID 13”, kết quả đầu là <strong>sysmon_docs:event-13</strong>. Từng kết quả có thể mở lại bằng document_id và snapshot_id. Khi Qdrant mất kết nối, truy vấn có thể trả mode thực BM25 kèm lý do. Lần cold load model được tính riêng trong benchmark.</p>
-<h4 id="tri-thuc-toi-tung-vai-tro-vao-thoi-iem-nao">Tri thức tới từng vai trò vào thời điểm nào?</h4>
+<h4 id="tri-thức-tới-từng-vai-trò-vào-thời-điểm-nào">Tri thức tới từng vai trò vào thời điểm nào?</h4>
 <ol>
 <li>Enqueue job chốt snapshot/mode/signature và ngân sách RAG. Worker dùng cấu hình đó xuyên suốt cuộc điều tra.</li>
 <li>Specialist nhận mẫu evidence đã scoped và findings sau detector. Trước provider call đầu, backend tạo câu hỏi từ rule/candidate, nguồn và field đã quan sát rồi nạp <strong>KNOWLEDGE_CONTEXT</strong>. C2/persistence/single-agent và correlation dùng context của vai trò tương ứng. Lưu lượng lặp hay một tham chiếu ATT&amp;CK vẫn cần đối chứng lành tính.</li>
@@ -893,7 +931,7 @@ code {
 </ol>
 <p>Trong JSON, hãy chọn một step, mở evidence_ids của step về raw record, rồi lần knowledge_ref_ids về knowledge.references. Đọc source_revision, locator và số ký tự ghi ở trace của role để biết đúng đoạn model đã thấy. Hai kiểm tra có thể cho kết quả khác nhau. Một đoạn văn giải nghĩa đúng Event ID vẫn không xác nhận hành vi độc hại của một máy cụ thể. <a href="../product/app/rag/context.py">Tích hợp theo job</a> · <a href="RAG_EVALUATION.md">Thực nghiệm</a></p>
 <p><a id="luat"></a></p>
-<h2 id="6-danh-muc-luat-va-co-so-cua-tung-ket-luan">6. Danh mục luật và cơ sở của từng kết luận</h2>
+<h2 id="6-danh-mục-luật-và-cơ-sở-của-từng-kết-luận">6. Danh mục luật và cơ sở của từng kết luận</h2>
 <h3 id="61-persistence">6.1. Persistence</h3>
 <p>Detector duyệt từng event có nguồn <code>sysmon</code>, chuyển đường dẫn/tên image/dòng lệnh sang chữ thường trước khi so sánh. Các nhánh dưới đây loại trừ nhau bằng <code>if/elif</code>. Vì vậy một event registry trúng Run Key không bị đếm thêm một <code>registry_change</code> trên cùng lượt duyệt. ID 12/13/14 được xem là nhóm registry. Khi trường loại thao tác mà detector đọc được là <code>DeleteKey</code> hoặc <code>DeleteValue</code>, nó loại khỏi nhánh “ghi cấu hình”. Sự kiện xóa vẫn có thể hiện ở nhánh registry tổng quát.</p>
 <table>
@@ -933,18 +971,18 @@ code {
 </tbody>
 </table>
 <p><strong>Một điểm cần nhớ khi bổ sung format mới.</strong> Nhánh đọc loại thao tác registry hiện tra <code>raw.event_data.EventType</code>, <code>raw.EventType</code> hoặc <code>raw.event_type</code>. Parser Windows JSON mới có thể giữ <code>EventData</code> viết hoa trong raw. Với bản ghi xóa thuộc đúng dạng này, trường thao tác có thể không được detector nhìn thấy và rơi vào nhánh registry_write. Khi đánh giá độ bao phủ, cần có fixture xóa cho từng dạng export và đối chiếu kết quả. Chỗ sửa hợp lý là chuẩn hóa EventType và để detector đọc một tên chuẩn. Đây là giới hạn nhận diện từ đọc mã, không phải kết luận rằng bộ ca vừa nhập đã gặp lỗi đó.</p>
-<h3 id="62-c2-inh-ky">6.2. C2 định kỳ</h3>
+<h3 id="62-c2-định-kỳ">6.2. C2 định kỳ</h3>
 <p>Nhóm các kết nối theo <strong>IP nguồn, IP đích, cổng đích và giao thức</strong>. Cổng nguồn được bỏ khỏi khóa nhóm vì máy khách thường mở cổng nguồn mới cho từng lần kết nối. Sắp các timestamp trong một nhóm và tính <code>Δi = t(i+1) − t(i)</code>. Với n kết nối có n−1 khoảng. Backend tính trung bình, trung vị, độ lệch chuẩn tổng thể của các khoảng, span từ đầu đến cuối và <code>CV = pstdev(Δ) / mean(Δ)</code>. Nếu không có khoảng hợp lệ hoặc mean bằng 0, CV không đủ để xét periodic.</p>
 <p><strong>Điều kiện mặc định</strong> của <code>periodic_connection</code> là n ≥ 6 và CV ≤ 0,15. Ví dụ sáu kết nối cùng nhóm tại giây 0, 60, 120, 180, 240, 300 có năm khoảng bằng nhau, mean 60 s, CV 0, đủ ngưỡng. Ba kết nối tại 0, 60, 120 cũng có CV 0 nhưng mẫu quá ngắn theo cấu hình này. Nếu chia sáu kết nối thành hai nhóm đích khác nhau, mỗi nhóm chỉ có ba. Số lượng toàn tệp không quyết định luật.</p>
 <p>Một Beacon trùng nhịp có thể là phần mềm cập nhật, telemetry hoặc backup. Finding vì thế có confidence low. Đích nằm trong <code>benign_destinations</code> làm classification thành <code>benign_possible</code>. Nếu khác thì là hypothesis. Khi trường service của mẫu đại diện chứa một trong các token http/ssl/https, mã gắn ứng viên T1071.001. TLS một mình chưa khẳng định ứng dụng là HTTP hoặc luồng có nội dung điều khiển. Ngưỡng số lượng và CV là lựa chọn nghiên cứu của dự án. Sử dụng trên mạng khác cần hiệu chỉnh bằng dữ liệu có nhãn.</p>
-<h3 id="63-c2-qua-dau-hieu-dns">6.3. C2 qua dấu hiệu DNS</h3>
+<h3 id="63-c2-qua-dấu-hiệu-dns">6.3. C2 qua dấu hiệu DNS</h3>
 <p><code>long_dns_label</code> chỉ duyệt <code>zeek_dns</code> và query kiểu chuỗi. Tách theo dấu chấm. Nếu <strong>bất kỳ một nhãn dài ít nhất 40 ký tự</strong>, ghi một finding cho event, confidence low, candidate T1071.004. Một tên đầy đủ dài 65 ký tự nhưng có ba nhãn đều dưới 40 sẽ không kích hoạt. Luật hiện không tính Shannon entropy, không giải mã payload, không kiểm danh tiếng miền. Record DNS bình thường tới một miền xuất hiện trong kịch bản vẫn có thể có giá trị đối chứng dù luật không khớp.</p>
-<h3 id="64-tai-sao-cung-ten-kich-ban-ma-ket-qua-khac">6.4. Tại sao cùng tên kịch bản mà kết quả khác?</h3>
+<h3 id="64-tại-sao-cùng-tên-kịch-bản-mà-kết-quả-khác">6.4. Tại sao cùng tên kịch bản mà kết quả khác?</h3>
 <p>Tên file “persistence”, “APT29”, “tunnel” hoặc UID có từ “beacon” không là điều kiện nào trong hai detector. Detector dựa vào nguồn được chuẩn hóa, loại event, khóa, thời gian và giá trị trường. Một mẫu chỉ chứa đăng nhập Windows có thể chứng minh có lần đăng nhập. Để kiểm giả thuyết đường hầm cần dữ liệu mạng bổ sung. Tương tự, nhiều HTTP POST lặp lại có thể đáng xem xét ở bước analyst. Hiện không có luật chuyên biệt đếm POST theo URI. Khi viết kết luận nên dùng mẫu câu “trong N bản ghi thuộc khoảng UTC này, luật X khớp với dữ kiện Y, còn thiếu Z để xác nhận mục đích”.</p>
 <p><a href="../product/app/tools/detection.py">Mã điều kiện của cả bảy luật</a> · <a href="../product/app/tools/shared.py">Cách tính thống kê</a> · <a href="https://attack.mitre.org/techniques/T1547/001/">Căn cứ ATT&amp;CK cho Run Key</a> · <a href="https://attack.mitre.org/techniques/T1071/004/">Căn cứ ATT&amp;CK cho DNS</a></p>
 <p><a id="tuong-quan"></a></p>
-<h2 id="7-noi-bang-chung-tinh-muc-uu-tien-tao-canh-bao-va-e-xuat">7. Nối bằng chứng, tính mức ưu tiên, tạo cảnh báo và đề xuất</h2>
-<h3 id="71-hai-phep-noi-tra-loi-hai-cau-hoi-khac-nhau">7.1. Hai phép nối trả lời hai câu hỏi khác nhau</h3>
+<h2 id="7-nối-bằng-chứng-tính-mức-ưu-tiên-tạo-cảnh-báo-và-đề-xuất">7. Nối bằng chứng, tính mức ưu tiên, tạo cảnh báo và đề xuất</h2>
+<h3 id="71-hai-phép-nối-trả-lời-hai-câu-hỏi-khác-nhau">7.1. Hai phép nối trả lời hai câu hỏi khác nhau</h3>
 <table>
 <thead>
 <tr>
@@ -973,7 +1011,7 @@ code {
 </table>
 <p>Bộ năm trường gồm <code>source_ip</code>, <code>source_port</code>, <code>dest_ip</code>, <code>dest_port</code> và <code>protocol</code>. Tất cả phải có giá trị, cùng chiều và bằng nhau sau chuẩn hóa. Cùng IP đích hoặc cùng cổng 443 có rất nhiều ứng viên nên chỉ hai thông tin đó chưa định danh được luồng. NAT có thể đổi IP hoặc cổng, đồng hồ sai có thể làm lệch UTC và mạng đặt cảm biến khác hướng có thể đảo hai đầu. <code>correlate</code> giới hạn 500 liên hệ mỗi cuộc điều tra. Khi chạm trần hoặc mẫu bị cắt, cần ghi rõ điều kiện đó trong kết luận.</p>
 <p><strong>Ví dụ đối chiếu thủ công.</strong> Gọi A là event ghi Run Key trên máy W bằng tiến trình GUID G. B là Sysmon 3 trên W của G ở <code>10:00:03.250Z</code>, từ <code>10.0.0.8:51000</code> đến <code>192.0.2.20:443</code> qua TCP. C là Zeek conn cùng chiều, cùng năm trường ở <code>10:00:04.000Z</code>. Độ lệch 750 ms thỏa điều kiện. Có thể trả association A–B–C. Nếu đổi cổng nguồn của C thành 51001, phép nối chính xác thất bại dù các thông tin khác giống nhau. Nếu đổi GUID của B nhưng giữ nguyên mạng, B và C vẫn có thể khớp trong <code>flow_matches</code>, còn liên hệ mạnh với A mất. Hai ví dụ giải thích vì sao hai bảng có thể có số dòng khác nhau. Đây là ví dụ minh họa, địa chỉ và thời gian không phải số đo thực nghiệm.</p>
-<h3 id="72-confidence-severity-va-trang-thai-xu-ly">7.2. Confidence, severity và trạng thái xử lý</h3>
+<h3 id="72-confidence-severity-và-trạng-thái-xử-lý">7.2. Confidence, severity và trạng thái xử lý</h3>
 <p><strong>Confidence</strong> mô tả mức tin cậy vào một nhận định cụ thể. <strong>Severity</strong> là độ ưu tiên triage theo rubric của dự án. <strong>Status</strong> cho biết người phụ trách đã xử lý tới đâu. Ví dụ một kết nối định kỳ có số đo rất đều nhưng mục đích chưa biết. Việc nâng ưu tiên điều tra máy quan trọng không làm dữ liệu tự trả lời được câu hỏi “ai điều khiển kết nối?”.</p>
 <table>
 <thead>
@@ -1014,14 +1052,14 @@ code {
 </tbody>
 </table>
 <p>Mức toàn cuộc là mức lớn nhất trong các finding theo <code>triage-1.0</code>. Ví dụ dòng “1 findings from 10 scoped records. Overall triage: medium.” nghĩa là một finding trong mười bản ghi được trả cho lượt này và finding cao nhất là medium. Xem <code>coverage.matching_records</code> để biết liệu mười bản ghi đã là toàn bộ phạm vi. Câu “Some provider assessments were unavailable or incomplete” mô tả một hay nhiều bước AI. Mở <code>assessments</code>, đọc <code>agent</code>, <code>status</code> và <code>error_code</code> để xác định bước nào. Có thể đồng thời có finding hợp lệ và phản hồi AI chưa hoàn tất.</p>
-<h3 id="73-khi-nao-co-alert-ai-co-the-sua-ket-qua">7.3. Khi nào có alert? Ai có thể sửa kết quả?</h3>
+<h3 id="73-khi-nào-có-alert-ai-có-thể-sửa-kết-quả">7.3. Khi nào có alert? Ai có thể sửa kết quả?</h3>
 <p>Sau khi verifier xác thực bằng chứng và tính risk, nó ghi <code>detected_at</code> nếu có finding. Lúc lưu job, dịch vụ lọc từng finding phải đạt <strong>đồng thời</strong> <code>ALERT_MIN_SEVERITY</code> và <code>ALERT_MIN_CONFIDENCE</code>. Mặc định là medium và low. Chỉ khi còn ít nhất một finding đủ điều kiện, backend tạo một alert <code>new</code> cho cuộc điều tra. Nó lấy severity cao nhất trong nhóm hợp lệ, rồi confidence cao nhất trong các finding cùng severity đó. Tách bước này khỏi phép lấy risk toàn cuộc vì có thể có finding severity cao nhưng confidence dưới ngưỡng vận hành.</p>
 <ul>
 <li><strong>Thời gian.</strong> <code>detected_at</code> là giờ server chấm dấu vết. <code>alert_created_at</code> là giờ backend tạo alert. <code>detection_to_alert_ms</code> là khoảng giữa hai mốc. Nó có thể bao gồm thời gian sinh đề xuất AI. Khoảng này không đo được thời gian từ sự kiện trên máy thật, lúc upload hay lúc người trực đọc màn hình. <code>started_at</code> → <code>finished_at</code> cho thời gian job chạy. Hai số cần đặt tên khác nhau khi vẽ biểu đồ.</li>
 <li><strong>Vòng đời.</strong> API chấp nhận <code>new</code>, <code>acknowledged</code>, <code>investigating</code>, <code>closed</code>. Mỗi lần cập nhật cần ghi chú, có tên người thao tác và trạng thái trước trong lịch sử. Lần đầu chuyển vào một trong ba trạng thái sau <code>new</code> thì lưu <code>acknowledged_at</code>. Tên người thao tác là trường dữ liệu do client gửi.</li>
 <li><strong>Review.</strong> Analyst có thể sửa severity một finding hoặc trạng thái một khuyến nghị (<code>pending</code>, <code>in_progress</code>, <code>completed</code>, <code>skipped</code>). Backend khóa job khi cập nhật, lưu payload finding, JSON kết quả và audit. Khi sửa severity, hệ thống tính lại mức toàn cuộc và cập nhật severity của alert đã có. Đọc audit để phân biệt đánh giá người dùng với kết quả tự động ban đầu. Sửa severity không tự tạo alert còn thiếu, gọi lại AI hay viết lại kế hoạch đã sinh.</li>
 </ul>
-<h3 id="74-ke-hoach-xu-ly-i-tu-can-cu-nao">7.4. Kế hoạch xử lý đi từ căn cứ nào?</h3>
+<h3 id="74-kế-hoạch-xử-lý-đi-từ-căn-cứ-nào">7.4. Kế hoạch xử lý đi từ căn cứ nào?</h3>
 <ol>
 <li><strong>Playbook cho mỗi finding.</strong> Bước verify phụ thuộc <code>rule_id</code>. Ví dụ Run Key đối chiếu cấu hình và chữ ký tệp đích, Service đối chiếu ImagePath/tài khoản, kết nối định kỳ đối chiếu lịch cập nhật và Sysmon 3, nhãn DNS dài đối chiếu dịch vụ và tần suất. Mỗi hành động có thứ tự, điều kiện, ảnh hưởng vận hành, cách kiểm lại và evidence IDs.</li>
 <li><strong>Phân theo mức ưu tiên.</strong> Dưới high giữ các pha xác minh, bảo toàn bằng chứng và theo dõi. High/critical có thêm cô lập có điều kiện, khắc phục và phục hồi sau xác minh. Dòng chữ trong báo cáo là đề xuất cho con người. Backend không có chức năng cô lập máy hoặc chạy lệnh khắc phục.</li>
@@ -1031,8 +1069,8 @@ code {
 </ol>
 <p><a href="../product/app/tools/correlation.py">Mã kết nối hai nguồn</a> · <a href="../product/app/services/risk.py">Rubric triage</a> · <a href="../product/app/services/recommendations.py">Playbook cơ sở</a> · <a href="../product/app/agents/response_agent.py">Response Agent</a> · <a href="../product/app/services/investigations.py">Ghi alert và kết quả</a></p>
 <p><a id="van-hanh"></a></p>
-<h2 id="8-oc-ket-qua-api-cau-hinh-va-cach-chay-lai">8. Đọc kết quả, API, cấu hình và cách chạy lại</h2>
-<h3 id="81-cac-truong-trong-mot-ket-qua-json">8.1. Các trường trong một kết quả JSON</h3>
+<h2 id="8-đọc-kết-quả-api-cấu-hình-và-cách-chạy-lại">8. Đọc kết quả, API, cấu hình và cách chạy lại</h2>
+<h3 id="81-các-trường-trong-một-kết-quả-json">8.1. Các trường trong một kết quả JSON</h3>
 <p>Từ bản nâng cấp RAG, <strong>knowledge.snapshot_id</strong> và cấu hình lưu tại enqueue cho biết phiên bản của cuộc điều tra. <strong>requested_mode/effective_mode</strong> phân biệt yêu cầu với backend đã dùng. <strong>retrieval_trace</strong> ghi agent, trigger, số candidate, final_refs, injected_refs, thời gian, trạng thái và lý do fallback. <strong>references</strong> lưu excerpt đã cấp và trạng thái trích dẫn. Báo cáo mở lại dùng nội dung đã lưu. Job tạo trước migration có thể thiếu toàn bộ nhóm trường này.</p>
 <table>
 <thead>
@@ -1073,7 +1111,7 @@ code {
 </tbody>
 </table>
 <p><strong>Cách đọc trong một phút.</strong> Bắt đầu với scope và coverage, sau đó mở finding có severity cao nhất, chọn một evidence ID và kiểm dữ kiện ở raw. Đọc lý do và giới hạn của relationship. Cuối cùng xem action đầu tiên và điều gì phải quan sát được để đánh dấu hoàn tất. Nếu cần bàn giao cho người khác, lưu JSON cùng Markdown và định danh tệp gốc. Markdown tóm tắt scope, độ bao phủ, đề xuất, finding, ATT&amp;CK candidate, quan hệ, timeline và thời gian. JSON còn có chi tiết từng hàng, assessment và trace.</p>
-<h3 id="82-cac-endpoint-hien-co">8.2. Các endpoint hiện có</h3>
+<h3 id="82-các-endpoint-hiện-có">8.2. Các endpoint hiện có</h3>
 <p>Bảng dùng đường dẫn đầy đủ cho health. Các đường dẫn khác đều bắt đầu bằng <code>/api/v1</code>. Có thể xem schema chi tiết của bản đang chạy qua <code>http://127.0.0.1:8000/docs</code>, hoặc đổi sang 18000 cho verification.</p>
 <table>
 <thead>
@@ -1201,53 +1239,53 @@ code {
 </tr>
 </tbody>
 </table>
-<h3 id="83-build-chay-thay-api-key">8.3. Build, chạy, thay API key</h3>
+<h3 id="83-build-chạy-thay-api-key">8.3. Build, chạy, thay API key</h3>
 <p>Từ <strong>gốc repository</strong>, dùng PowerShell. Máy cần Docker Compose và <code>product/.env</code> hợp lệ. Khi cài lần đầu có thể chép <code>product/.env.example</code> thành <code>product/.env</code> nếu chưa có, điền mật khẩu PostgreSQL và thông tin provider cần dùng. Giữ key trong môi trường của backend.</p>
-<pre><code class="language-powershell">Push-Location product
-docker compose up -d --build
-docker compose ps
-Invoke-RestMethod http://127.0.0.1:8000/health
-Pop-Location
-</code></pre>
+<pre class="hljs"><code><div><span class="hljs-built_in">Push-Location</span> product
+docker compose up <span class="hljs-literal">-d</span> <span class="hljs-literal">--build</span>
+docker compose <span class="hljs-built_in">ps</span>
+<span class="hljs-built_in">Invoke-RestMethod</span> http://<span class="hljs-number">127.0</span>.<span class="hljs-number">0.1</span>:<span class="hljs-number">8000</span>/health
+<span class="hljs-built_in">Pop-Location</span>
+</div></code></pre>
 <p>Mở <code>http://127.0.0.1:8501</code>. Nếu DB trống, giao diện phải phản ánh kho trống. Nếu vừa build lại đã thấy log, gọi <code>GET /api/v1/datasets</code> và xem <code>created_at</code>, SHA-256, so với lần nhập trước. Volume PostgreSQL được dùng lại qua các lần build. Kiểm tra <code>/health</code> để biết đang nhìn product hay verification. Dữ liệu demo cũng có thể đã được người dùng nhập thủ công trong quá khứ.</p>
 <p><strong>Chỉ sửa khóa DeepSeek/Gemini.</strong> Sửa <code>DEEPSEEK_API_KEY</code> hoặc <code>GEMINI_API_KEY</code> trong <code>product/.env</code>. Tạo lại container API để nó đọc cấu hình mới. Đổi biến môi trường không cần biên dịch image. Trong màn hình phân tích, chọn đúng mode. <code>/health</code> phản ánh mode mặc định của service, còn <code>mode</code> trong request chỉ định provider cho riêng job.</p>
-<pre><code class="language-powershell">Push-Location product
-docker compose up -d --no-deps --force-recreate api
-docker compose logs --tail 60 api
-Pop-Location
-</code></pre>
+<pre class="hljs"><code><div><span class="hljs-built_in">Push-Location</span> product
+docker compose up <span class="hljs-literal">-d</span> <span class="hljs-literal">--no-deps</span> <span class="hljs-literal">--force-recreate</span> api
+docker compose logs <span class="hljs-literal">--tail</span> <span class="hljs-number">60</span> api
+<span class="hljs-built_in">Pop-Location</span>
+</div></code></pre>
 <p><strong>Dựng kho thử</strong> để thao tác nhiều lần và lưu log thật riêng với sản phẩm. Compose dùng cùng mã và tách volume theo project name. Nó đặt mặc định offline. Một request chọn online vẫn cần key hợp lệ.</p>
-<pre><code class="language-powershell">Push-Location verification
-docker compose --env-file ../product/.env up -d --build
-Invoke-RestMethod http://127.0.0.1:18000/health
-Pop-Location
-</code></pre>
+<pre class="hljs"><code><div><span class="hljs-built_in">Push-Location</span> verification
+docker compose <span class="hljs-literal">--env-file</span> ../product/.env up <span class="hljs-literal">-d</span> <span class="hljs-literal">--build</span>
+<span class="hljs-built_in">Invoke-RestMethod</span> http://<span class="hljs-number">127.0</span>.<span class="hljs-number">0.1</span>:<span class="hljs-number">18000</span>/health
+<span class="hljs-built_in">Pop-Location</span>
+</div></code></pre>
 <p>Mở <code>http://127.0.0.1:18501</code>. Để dừng service nhưng giữ dữ liệu, chạy <code>docker compose stop</code> ở đúng project (ở verification thêm <code>--env-file ../product/.env</code> trước <code>stop</code>). Cổng backend được bind vào loopback. API hiện không triển khai đăng nhập/phân quyền theo người dùng. Nếu đổi thiết kế để chia sẻ qua mạng, phải giải quyết quyền đọc raw log, xuất báo cáo, viết review và quản lý dữ liệu của từng người.</p>
-<h3 id="84-mot-phep-thu-tu-file-mau-toi-evidence-qua-http">8.4. Một phép thử từ file mẫu tới evidence qua HTTP</h3>
+<h3 id="84-một-phép-thử-từ-file-mẫu-tới-evidence-qua-http">8.4. Một phép thử từ file mẫu tới evidence qua HTTP</h3>
 <p>Ví dụ bên dưới chạy tại gốc repository sau khi verification stack đã sẵn sàng. Nó chỉ tạo dữ liệu trong kho thử, tái sử dụng dataset khi tệp giống hệt và yêu cầu offline. Nó dùng thời gian từ kết quả preview để cửa sổ điều tra luôn khớp fixture.</p>
-<pre><code class="language-powershell">$api = 'http://127.0.0.1:18000'
-$health = Invoke-RestMethod "$api/health"
-if ($health.environment -ne 'verification') { throw 'Chọn lại API kiểm thử' }
-$sample = 'verification/logs/samples/synthetic-sysmon.jsonl'
-$preview = curl.exe --fail --silent --show-error -F "file=@$sample" "$api/api/v1/logs/preview" | ConvertFrom-Json
-$dataset = curl.exe --fail --silent --show-error -F "file=@$sample" -F 'reuse_existing=true' "$api/api/v1/logs/upload" | ConvertFrom-Json
-$scope = @{
-  dataset_ids = @($dataset.dataset_id)
-  start_time = $preview.start_time
-  end_time = $preview.end_time
-  mode = 'offline'
-  strategy = 'multi_agent'
-} | ConvertTo-Json
-$result = Invoke-RestMethod -Method Post -Uri "$api/api/v1/investigate" -ContentType 'application/json' -Body $scope
-$result.coverage
-$result.findings | Select-Object rule_id, confidence, severity, evidence_ids
-if ($result.evidence.Count -gt 0) {
-  $id = $result.evidence[0].evidence_id
-  Invoke-RestMethod "$api/api/v1/evidence/$id"
+<pre class="hljs"><code><div><span class="hljs-variable">$api</span> = <span class="hljs-string">&#x27;http://127.0.0.1:18000&#x27;</span>
+<span class="hljs-variable">$health</span> = <span class="hljs-built_in">Invoke-RestMethod</span> <span class="hljs-string">&quot;<span class="hljs-variable">$api</span>/health&quot;</span>
+<span class="hljs-keyword">if</span> (<span class="hljs-variable">$health</span>.environment <span class="hljs-operator">-ne</span> <span class="hljs-string">&#x27;verification&#x27;</span>) { <span class="hljs-keyword">throw</span> <span class="hljs-string">&#x27;Chọn lại API kiểm thử&#x27;</span> }
+<span class="hljs-variable">$sample</span> = <span class="hljs-string">&#x27;verification/logs/samples/synthetic-sysmon.jsonl&#x27;</span>
+<span class="hljs-variable">$preview</span> = curl.exe <span class="hljs-literal">--fail</span> <span class="hljs-literal">--silent</span> <span class="hljs-literal">--show-error</span> <span class="hljs-operator">-F</span> <span class="hljs-string">&quot;file=@<span class="hljs-variable">$sample</span>&quot;</span> <span class="hljs-string">&quot;<span class="hljs-variable">$api</span>/api/v1/logs/preview&quot;</span> | <span class="hljs-built_in">ConvertFrom-Json</span>
+<span class="hljs-variable">$dataset</span> = curl.exe <span class="hljs-literal">--fail</span> <span class="hljs-literal">--silent</span> <span class="hljs-literal">--show-error</span> <span class="hljs-operator">-F</span> <span class="hljs-string">&quot;file=@<span class="hljs-variable">$sample</span>&quot;</span> <span class="hljs-operator">-F</span> <span class="hljs-string">&#x27;reuse_existing=true&#x27;</span> <span class="hljs-string">&quot;<span class="hljs-variable">$api</span>/api/v1/logs/upload&quot;</span> | <span class="hljs-built_in">ConvertFrom-Json</span>
+<span class="hljs-variable">$scope</span> = <span class="hljs-selector-tag">@</span>{
+  dataset_ids = <span class="hljs-selector-tag">@</span>(<span class="hljs-variable">$dataset</span>.dataset_id)
+  start_time = <span class="hljs-variable">$preview</span>.start_time
+  end_time = <span class="hljs-variable">$preview</span>.end_time
+  mode = <span class="hljs-string">&#x27;offline&#x27;</span>
+  strategy = <span class="hljs-string">&#x27;multi_agent&#x27;</span>
+} | <span class="hljs-built_in">ConvertTo-Json</span>
+<span class="hljs-variable">$result</span> = <span class="hljs-built_in">Invoke-RestMethod</span> <span class="hljs-literal">-Method</span> Post <span class="hljs-literal">-Uri</span> <span class="hljs-string">&quot;<span class="hljs-variable">$api</span>/api/v1/investigate&quot;</span> <span class="hljs-literal">-ContentType</span> <span class="hljs-string">&#x27;application/json&#x27;</span> <span class="hljs-literal">-Body</span> <span class="hljs-variable">$scope</span>
+<span class="hljs-variable">$result</span>.coverage
+<span class="hljs-variable">$result</span>.findings | <span class="hljs-built_in">Select-Object</span> rule_id, confidence, severity, evidence_ids
+<span class="hljs-keyword">if</span> (<span class="hljs-variable">$result</span>.evidence.Count <span class="hljs-operator">-gt</span> <span class="hljs-number">0</span>) {
+  <span class="hljs-variable">$id</span> = <span class="hljs-variable">$result</span>.evidence[<span class="hljs-number">0</span>].evidence_id
+  <span class="hljs-built_in">Invoke-RestMethod</span> <span class="hljs-string">&quot;<span class="hljs-variable">$api</span>/api/v1/evidence/<span class="hljs-variable">$id</span>&quot;</span>
 }
-</code></pre>
+</div></code></pre>
 <p>Trong ví dụ này, mã băm và số sự kiện ở bước xem trước phải khớp với metadata của dataset vừa lưu. Evidence trả về cuối cùng phải mang đúng <code>dataset_id</code>. Nếu muốn thử qua giao diện, chọn cùng fixture, cùng UTC và cùng mode. So <code>rule_id</code>, số bản ghi và mức ưu tiên thay vì so byte-to-byte hai JSON vì UUID và thời gian chạy được tạo riêng.</p>
-<h3 id="85-tham-so-nao-thay-oi-hanh-vi">8.5. Tham số nào thay đổi hành vi?</h3>
+<h3 id="85-tham-số-nào-thay-đổi-hành-vi">8.5. Tham số nào thay đổi hành vi?</h3>
 <table>
 <thead>
 <tr>
@@ -1299,7 +1337,7 @@ if ($result.evidence.Count -gt 0) {
 </tbody>
 </table>
 <p><strong>Cấu hình RAG bổ sung.</strong> RAG_ENABLED mặc định false. RAG_PREFETCH_ENABLED điều khiển nạp trước model. RAG_MAX_SEARCHES_PER_JOB mặc định 8, RAG_MAX_CHUNKS là 5, RAG_MAX_CONTEXT_TOKENS là 2.500 và RAG_SEARCH_TIMEOUT_SECONDS là 5. CPU model, revision, URL nội bộ Qdrant, đường dẫn data/cache, hai top-k ứng viên và RRF K được cấu hình độc lập. Profile verification sử dụng named volume riêng. Các lệnh PowerShell đã dùng, cách phục hồi khi hash upstream đổi và demo outage/restart ở <a href="RAG_RUNBOOK.md">runbook</a>.</p>
-<h3 id="86-khoanh-vung-loi-theo-trieu-chung-thuc-te">8.6. Khoanh vùng lỗi theo triệu chứng thực tế</h3>
+<h3 id="86-khoanh-vùng-lỗi-theo-triệu-chứng-thực-tế">8.6. Khoanh vùng lỗi theo triệu chứng thực tế</h3>
 <table>
 <thead>
 <tr>
@@ -1378,15 +1416,15 @@ if ($result.evidence.Count -gt 0) {
 </table>
 <p><a href="../product/app/main.py">Định nghĩa FastAPI</a> · <a href="../product/app/config.py">Cài đặt môi trường</a> · <a href="../product/app/services/reports.py">Báo cáo Markdown</a> · <a href="../product/app/agents/provider_runtime.py">Chẩn đoán lỗi AI</a></p>
 <p><a id="kiem-thu"></a></p>
-<h2 id="9-kiem-thu-thuc-nghiem-va-cach-oi-chung-tren-may-that">9. Kiểm thử, thực nghiệm và cách đối chứng trên máy thật</h2>
-<h3 id="91-ket-qua-chay-lai-khi-viet-so-tay">9.1. Kết quả chạy lại khi viết sổ tay</h3>
+<h2 id="9-kiểm-thử-thực-nghiệm-và-cách-đối-chứng-trên-máy-thật">9. Kiểm thử, thực nghiệm và cách đối chứng trên máy thật</h2>
+<h3 id="91-kết-quả-chạy-lại-khi-viết-sổ-tay">9.1. Kết quả chạy lại khi viết sổ tay</h3>
 <p>Ngày 28/11/2026, bộ <code>pytest</code> trong <code>verification</code> chạy <strong>115 bài, 115 đạt</strong>. Một lượt <code>scripts.evaluate --mode offline --runs 1</code> qua FastAPI TestClient và SQLite tạm chạy 17 kịch bản × 3 chiến lược. <strong>51/51</strong> khớp tập mã luật, <strong>51/51</strong> khớp mức severity và <strong>51/51</strong> khớp tập <strong>loại</strong> quan hệ mong đợi. Trung vị thời gian job mà công cụ ghi nhận là 36,342 ms trên máy chạy lần này. Con số này thuộc bộ dữ liệu mô phỏng nhỏ, không bao gồm đo tải Docker/PostgreSQL, upload qua mạng, thao tác trình duyệt hoặc độ trễ AI trực tuyến.</p>
 <p>Đã thử riêng đường <strong>preview → upload → điều tra đồng bộ → truy hồi evidence bằng ID</strong> bằng mã hiện tại, trong DB SQLite tạm, offline, không lọc host/IP và với <code>MAX_RECORDS=1000</code>. Các lượt dùng một biểu diễn cho mỗi nguồn và chiến lược <code>multi_agent</code>. Ba hàng đầu dùng toàn khoảng của tệp. Hàng cuối thu hẹp thời gian để kiểm tra ảnh hưởng của việc lấy mẫu. Bảng ghi <strong>số đo chạy mới</strong>.</p>
 <table>
 <thead>
 <tr>
 <th>Đầu vào</th>
-<th style="text-align: right;">Đã nhập / xét</th>
+<th style="text-align:right">Đã nhập / xét</th>
 <th>Luật khớp</th>
 <th>Đối chiếu và ý nghĩa</th>
 </tr>
@@ -1394,25 +1432,25 @@ if ($result.evidence.Count -gt 0) {
 <tbody>
 <tr>
 <td><code>verification/logs/samples/synthetic-sysmon.jsonl</code></td>
-<td style="text-align: right;">10 / 10</td>
+<td style="text-align:right">10 / 10</td>
 <td>1 <code>run_key</code>, mức toàn cuộc medium</td>
 <td>Tái hiện đúng trường hợp “1 findings from 10 scoped records”. Không có nguồn Zeek để ghép flow</td>
 </tr>
 <tr>
 <td>Bốn JSON hiện có trong <code>testcase/gemini</code></td>
-<td style="text-align: right;">46 / 46</td>
+<td style="text-align:right">46 / 46</td>
 <td>1 <code>scheduled_task</code>, 1 <code>run_key</code>, 1 <code>periodic_connection</code>, mức toàn cuộc medium</td>
 <td>Nhận diện 22 Sysmon, 3 DNS, 13 conn, 8 Zeek bổ trợ. Có 13 flow match và 1 <code>supported_correlation</code>. Vì vậy kết luận “bộ Gemini hiện tại không có dấu vết C2” không phù hợp với lần chạy đầy đủ này</td>
 </tr>
 <tr>
 <td><code>testcase/Persistence_C2_Test_Logs</code>, Sysmon JSONL và bốn Zeek <code>.log</code></td>
-<td style="text-align: right;">18.997 / 1.000</td>
+<td style="text-align:right">18.997 / 1.000</td>
 <td>2 <code>registry_change</code>, mức toàn cuộc informational</td>
 <td>99 flow match, 0 relationship theo finding, 0 finding C2 trong mẫu. Đối chiếu hai nguồn có thể thành công mà các luật C2 vẫn chưa khớp</td>
 </tr>
 <tr>
 <td>Cũng năm tệp của bộ 18.997 bản ghi, thu hẹp về <strong>20/11/2026 02:46:00–03:00:00 UTC</strong></td>
-<td style="text-align: right;">18.997 đã nhập, 251 trong scope / 251 xét</td>
+<td style="text-align:right">18.997 đã nhập, 251 trong scope / 251 xét</td>
 <td>1 <code>run_key</code>, 5 <code>registry_change</code>, 2 <code>periodic_connection</code>, mức toàn cuộc high</td>
 <td>47 flow match và 12 <code>supported_correlation</code>. Cùng bộ tệp, bộ luật, mode và hạn mức. Khác biệt duy nhất trong request là hai biên UTC</td>
 </tr>
@@ -1421,7 +1459,7 @@ if ($result.evidence.Count -gt 0) {
 <p><strong>Một phép đối chứng có thể làm lại bằng giao diện.</strong> Giữ cả năm dataset và bỏ lọc host/IP. Chạy toàn cửa sổ rồi chạy lại đúng 14 phút ở hàng cuối. Trong lần thứ hai, hai nhóm kết nối đủ ngưỡng có lần lượt 14 mẫu (CV làm tròn 0,000) và 12 mẫu (CV xấp xỉ 0,033). Cả hai finding chu kỳ đều có confidence low. Mức high là mức toàn cuộc sau khi xét liên hệ, không biến hai đích thành hai máy chủ C2 đã xác nhận. Cửa sổ được chọn sau khi xem mốc của nhãn C01 trong <code>ground_truth.csv</code>, còn API điều tra chỉ nhận năm tệp log cùng hai biên giờ. Đây là phép xác minh một ca đã biết. Nó minh họa ảnh hưởng của lấy mẫu và không dùng để ước lượng khả năng tìm ca mới khi chưa biết giờ.</p>
 <p>Chi tiết bộ <code>Persistence_C2_Test_Logs</code> là 7.625 Sysmon, 5.686 conn, 1.270 DNS, 616 HTTP, 3.800 SSL. Đã gọi <strong>preview riêng</strong> cho bộ biểu diễn còn lại (<code>sysmon.xml</code> và bốn <code>.tsv</code>). Từng nguồn cho cùng số hàng như trên. Kiểm tra này chứng minh parser đếm đúng theo manifest cho hai định dạng, chưa phải so từng giá trị ở tất cả các cột giữa hai bản. Manifest ghi <code>synthetic=true</code>, seed 42 và bốn host. <code>ground_truth.csv</code> dùng để so kết quả sau điều tra. Tên “Gemini” trong đường dẫn chỉ nguồn gốc bộ tệp. Lần chạy kiểm chứng ở trên không gọi Gemini hay DeepSeek.</p>
 <p><strong>Cách tự kiểm ca lớn.</strong> Giữ ZIP nguyên vẹn để lưu bằng chứng. Trong <strong>Nhập log</strong>, chọn năm tệp ở hàng thứ ba, so số hàng trước khi lưu. Trong <strong>Phân tích</strong>, chạy offline, mở coverage và xác nhận tổng 18.997. Muốn kiểm một nhãn trong ground truth, lấy host và khoảng UTC của nhãn, chọn khoảng hẹp đủ chứa chuỗi, chọn đủ nguồn cần thiết và chừa thêm thời gian ở hai biên. Với bộ lọc host, khai đúng host–IP và thời gian hiệu lực nếu cần quan sát cả mạng. Ghi lại bộ luật nào khớp trên scope mới, mở một ID trong raw, rồi so kết quả với lượt toàn ngày. Tổng số bản ghi và số finding phụ thuộc scope. Không dùng số 2 ở bảng để đánh giá recall trên toàn bộ nhãn của tập này.</p>
-<h3 id="92-cac-bao-cao-a-luu-truoc-o">9.2. Các báo cáo đã lưu trước đó</h3>
+<h3 id="92-các-báo-cáo-đã-lưu-trước-đó">9.2. Các báo cáo đã lưu trước đó</h3>
 <table>
 <thead>
 <tr>
@@ -1460,7 +1498,7 @@ if ($result.evidence.Count -gt 0) {
 </table>
 <p>Các kết quả DeepSeek ở bảng trên là <strong>báo cáo lịch sử</strong>. Chúng chứng minh những lần chạy được ghi đã cho kết quả nào. Tình trạng khóa, quota, tên model thực sự được tài khoản cấp và độ sẵn sàng hiện tại của API cần đo ở thời điểm muốn báo cáo. Khi chuyển file sổ tay sang máy khác, các UUID/hyperlink localhost bên trong artifact chỉ mở lại được nếu đúng DB còn lưu job.</p>
 <p><a href="APT29_COMPOUND.md">Đối chiếu APT29</a> · <a href="../verification/artifacts/apt29/results.json">Số liệu APT29 từng ngày</a> · <a href="../verification/artifacts/apt29/day1-deepseek.json">Lượt DeepSeek Day 1</a> · <a href="../verification/artifacts/deepseek-testcases.md">Bảng DeepSeek từng tệp</a> · <a href="../testcase/Persistence_C2_Test_Logs/manifest.json">Manifest bộ 18.997 bản ghi</a></p>
-<h3 id="93-17-kich-ban-dung-e-anh-gia-tu-ong">9.3. 17 kịch bản dùng để đánh giá tự động</h3>
+<h3 id="93-17-kịch-bản-dùng-để-đánh-giá-tự-động">9.3. 17 kịch bản dùng để đánh giá tự động</h3>
 <table>
 <thead>
 <tr>
@@ -1517,14 +1555,14 @@ if ($result.evidence.Count -gt 0) {
 </table>
 <p><strong>Cách tính chỉ số.</strong> Đơn vị ở <code>evaluate.py</code> là tập <code>rule_id</code> phân biệt trong một kịch bản. Với tập dự đoán P và tập kỳ vọng T, số đúng là độ lớn giao P∩T. Precision = số đúng / |P|. Recall = số đúng / |T|. F1 là trung bình điều hòa khi xác định theo mã. Script có thể trả null khi mẫu số rỗng hoặc không tính được F1. Một trăm event cùng khớp một luật vẫn chỉ tạo một phần tử P cho thước đo này. Kết quả 51/51 ở trên vì thế chưa đo được bao nhiêu trong một trăm event đã bị sót.</p>
 <p><code>evidence_validity</code> trong công cụ đánh giá tính tỷ lệ tham chiếu có mặt trong evidence. <code>evidence_completeness</code> so các cặp (nguồn, record_index) thu hồi qua tham chiếu với nhãn liên quan. <code>relationship_match</code> so tập <strong>loại</strong> quan hệ. <code>response_refs_ok</code> kiểm tra tham chiếu trong bước kế hoạch. <code>unsupported_claim_rate</code> để null vì chưa có người chấm mệnh đề ngôn ngữ tự nhiên. Chẳng hạn một model có thể dẫn đúng ID của event 3 nhưng diễn giải quá mức rằng đích chắc chắn do kẻ tấn công kiểm soát. Kiểm sự tồn tại của ID không đo được lỗi đó.</p>
-<pre><code class="language-powershell">Push-Location verification
-..\.venv\Scripts\python.exe -m pytest -q
-..\.venv\Scripts\python.exe -m scripts.evaluate --mode offline --runs 1 --output (Join-Path $env:TEMP 'security-handbook-evaluation.json')
-Pop-Location
-</code></pre>
+<pre class="hljs"><code><div><span class="hljs-built_in">Push-Location</span> verification
+..\.venv\Scripts\python.exe <span class="hljs-literal">-m</span> pytest <span class="hljs-literal">-q</span>
+..\.venv\Scripts\python.exe <span class="hljs-literal">-m</span> scripts.evaluate <span class="hljs-literal">--mode</span> offline <span class="hljs-literal">--runs</span> <span class="hljs-number">1</span> <span class="hljs-literal">--output</span> (<span class="hljs-built_in">Join-Path</span> <span class="hljs-variable">$env:TEMP</span> <span class="hljs-string">&#x27;security-handbook-evaluation.json&#x27;</span>)
+<span class="hljs-built_in">Pop-Location</span>
+</div></code></pre>
 <p>Các lệnh dùng môi trường <code>.venv</code> ở gốc đã cài <code>verification/requirements.txt</code>. Khi chạy dưới dạng <code>-m scripts.evaluate</code>, package <code>scripts</code> tự thêm đường dẫn <code>product</code>. Khi chạy pytest, <code>pytest.ini</code> thiết lập đường dẫn này. Để đánh giá độ dao động runtime/model, tăng <code>--runs</code> và báo cáo phân bố trên nhiều lượt. Ba strategy vẫn dùng chung detector. Việc ba chiến lược cho cùng rule set ở offline là hệ quả đúng của thiết kế. Muốn so giá trị của phần AI, cần bộ tiêu chí chấm độc lập cho chất lượng luận giải, phù hợp biện pháp, tính đúng của tham chiếu và chi phí.</p>
 <p><a href="../verification/scripts/evaluate.py">Mã thí nghiệm</a> · <a href="../verification/logs/cases/manifest.json">Nhãn chuẩn của 13 ca</a> · <a href="../verification/scripts/scenarios.py">Bốn ca sinh bằng mã</a> · <a href="../verification/README.md">Hướng dẫn dựng môi trường thử</a></p>
-<h3 id="94-tu-may-that-en-mot-ket-qua-co-the-oi-chung">9.4. Từ máy thật đến một kết quả có thể đối chứng</h3>
+<h3 id="94-từ-máy-thật-đến-một-kết-quả-có-thể-đối-chứng">9.4. Từ máy thật đến một kết quả có thể đối chứng</h3>
 <ol>
 <li><strong>Chọn một quan sát có thể kiểm lại.</strong> Chẳng hạn một lần truy cập HTTP lành tính từ máy Windows W tới dịch vụ nội bộ L do mình quản lý. Ghi IP hai máy, cổng dịch vụ, UTC bắt đầu/kết thúc, tiến trình tạo request và vị trí cảm biến trước khi thu. Một kết nối là đủ để thử intake và flow match. Kiểm luật định kỳ cần đủ số kết nối trong cùng nhóm.</li>
 <li><strong>Thu ở endpoint và mạng.</strong> Kiểm Windows đang ghi kênh <code>Microsoft-Windows-Sysmon/Operational</code> và cấu hình đã bật NetworkConnect nếu muốn thấy ID 3. Trên cảm biến ghi nhận interface thực sự thấy lưu lượng của W và L. Ghi giờ hai máy cùng mốc UTC và độ lệch nếu biết. Lưu EVTX và PCAP nguyên bản theo mã ca. PCAP cần được xử lý bằng Zeek để có <code>conn.log</code>, <code>dns.log</code> hoặc <code>http.log</code> dùng cho ứng dụng.</li>
@@ -1534,49 +1572,49 @@ Pop-Location
 <li><strong>Đối chứng sau cùng.</strong> Ghi cụ thể “A và B khớp các trường nào”, “Câu nào là giả thuyết”, “Còn thiếu trường nào để xác minh”. Khi so trước/sau một biện pháp, thu lần hai với cùng phương pháp, cùng độ dài cửa sổ và ghi thay đổi đã được phê duyệt. Một lần ghi mẫu thành công chứng minh đường thu/lưu/đọc hoạt động ở phép thử đó.</li>
 </ol>
 <p><a href="DOI_CHIEU_LOG.md">Hướng dẫn thu và đối chiếu một kết nối thật</a> · <a href="REAL_MACHINE_LAB.md">Bố trí lab, thu log, đối chứng và lưu hồ sơ</a> · <a href="https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon">Định nghĩa sự kiện của Microsoft Sysmon</a> · <a href="https://docs.zeek.org/en/current/tutorial/logs.html">Cấu trúc log của Zeek</a></p>
-<h3 id="95-kiem-chung-nang-cap-rag-ngay-01122026">9.5. Kiểm chứng nâng cấp RAG ngày 01/12/2026</h3>
+<h3 id="95-kiểm-chứng-nâng-cấp-rag-ngày-01122026">9.5. Kiểm chứng nâng cấp RAG ngày 01/12/2026</h3>
 <p>Baseline 115/115 test trên checkout trước sửa. Sau tích hợp, 51 lượt offline tắt RAG và 51 lượt bật RAG đều khớp baseline theo bản ghi nguồn/record_index sau khi loại UUID sinh mới. Đối chứng gồm findings với confidence, classification, recommendations, severity, risk, relationships, flow match, coverage, evidence raw/normalized và alert. Benchmark retrieval dùng 60 câu, 52 có tài liệu đích và 8 yêu cầu abstain. Tập nhãn có revision nguồn, chia theo cả họ câu hỏi. Bench generation dùng 15 ca synthetic ghép cặp ở bốn điều kiện, có cả scope rỗng. Kết quả retrieval, nguồn thực sự được model dẫn và trạng thái duyệt của con người được ghi riêng trong <a href="RAG_EVALUATION.md">báo cáo thực nghiệm</a>.</p>
 <table>
 <thead>
 <tr>
 <th>Phương pháp / CPU local</th>
-<th style="text-align: right;">Recall@5 trên 52 câu có nhãn tài liệu</th>
-<th style="text-align: right;">p95 truy xuất warm</th>
+<th style="text-align:right">Recall@5 trên 52 câu có nhãn tài liệu</th>
+<th style="text-align:right">p95 truy xuất warm</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Legacy, năm bản ghi</td>
-<td style="text-align: right;">0,1923</td>
-<td style="text-align: right;">0,086 ms</td>
+<td style="text-align:right">0,1923</td>
+<td style="text-align:right">0,086 ms</td>
 </tr>
 <tr>
 <td>BM25, snapshot E5</td>
-<td style="text-align: right;">0,7981</td>
-<td style="text-align: right;">2,750 ms</td>
+<td style="text-align:right">0,7981</td>
+<td style="text-align:right">2,750 ms</td>
 </tr>
 <tr>
 <td>Dense E5-small</td>
-<td style="text-align: right;">0,6731</td>
-<td style="text-align: right;">57,855 ms</td>
+<td style="text-align:right">0,6731</td>
+<td style="text-align:right">57,855 ms</td>
 </tr>
 <tr>
 <td>Hybrid E5-small</td>
-<td style="text-align: right;">0,8942</td>
-<td style="text-align: right;">39,075 ms</td>
+<td style="text-align:right">0,8942</td>
+<td style="text-align:right">39,075 ms</td>
 </tr>
 <tr>
 <td>Hybrid BGE-M3</td>
-<td style="text-align: right;">0,9712</td>
-<td style="text-align: right;">170,804 ms</td>
+<td style="text-align:right">0,9712</td>
+<td style="text-align:right">170,804 ms</td>
 </tr>
 </tbody>
 </table>
 <p>E5 có 384 chiều, BGE-M3 có 1.024 chiều. Cùng một corpus được index hai lần ở hai snapshot tách biệt. Hybrid chỉ abstain đúng 1/8 câu ngoài phạm vi trong bộ này. Ở benchmark DeepSeek ghép cặp, 55/60 lượt hoàn tất toàn bộ phần AI. Bốn lượt thiếu evidence đúng theo thiết kế và một specialist gặp lỗi kết nối. Các output được chấp nhận của G2 dẫn 111/111 mã tri thức hợp lệ, G3 dẫn 110/110. Đã chuẩn bị 272 mục để người đánh giá chấm mức hỗ trợ của nguồn và độ phù hợp của khuyến nghị. Hiện chưa có điểm chấm độc lập. Bộ test toàn repo có 133 bài khi chạy cả real embedding trên CPU; lệnh mặc định bỏ qua bài cần weights.</p>
 <p><a id="ban-do"></a></p>
-<h2 id="10-ban-o-thu-muc-va-file">10. Bản đồ thư mục và file</h2>
+<h2 id="10-bản-đồ-thư-mục-và-file">10. Bản đồ thư mục và file</h2>
 <p>Đọc theo chiều phụ thuộc. Người dùng đi vào <code>product/frontend</code>. Frontend gọi <code>product/app/main.py</code>. Từ đây API đi sang <code>ingestion</code> để nhập hoặc <code>services</code> để điều tra. Services nối <code>agents</code> với <code>tools</code> và <code>db</code>. Kiểu dữ liệu giữa các tầng nằm ở <code>schemas</code>. Chiều phụ thuộc của kiểm thử đi từ <code>verification</code> vào <code>product</code>. Một bản build sản phẩm độc lập chỉ cần ngữ cảnh build <code>product/</code> cùng cấu hình triển khai.</p>
-<pre><code class="language-text">multi-agent-security/
+<pre class="hljs"><code><div>multi-agent-security/
 ├── product/                mã chạy cho người dùng và cấu hình Docker sản phẩm
 │   ├── app/                API, lưu trữ, bộ đọc log, agent và nghiệp vụ
 │   │   ├── ingestion/      bytes của tệp → raw, normalized, nguồn và UTC
@@ -1594,8 +1632,8 @@ Pop-Location
 │   └── artifacts/          báo cáo chạy trước, ảnh và DB thử cục bộ
 ├── testcase/               các bộ đầu vào tải về hoặc mô phỏng thêm
 └── docs/                   hướng dẫn, hồ sơ thiết kế và sổ tay này
-</code></pre>
-<h3 id="101-goc-moi-truong-build-va-giao-dien">10.1. Gốc, môi trường build và giao diện</h3>
+</div></code></pre>
+<h3 id="101-gốc-môi-trường-build-và-giao-diện">10.1. Gốc, môi trường build và giao diện</h3>
 <table>
 <thead>
 <tr>
@@ -1819,7 +1857,7 @@ Pop-Location
 </tbody>
 </table>
 <p>Các file <code>__init__.py</code> ở <code>product/app</code> và các package con xác lập cấu trúc import Python. Chức năng nội dung nằm trong các module được liệt kê trên. Riêng <code>verification/scripts/__init__.py</code> chủ động thêm đường dẫn <code>product</code> khi chạy script dạng module.</p>
-<h3 id="103-moi-truong-kiem-thu-va-cong-cu-dong-lenh">10.3. Môi trường kiểm thử và công cụ dòng lệnh</h3>
+<h3 id="103-môi-trường-kiểm-thử-và-công-cụ-dòng-lệnh">10.3. Môi trường kiểm thử và công cụ dòng lệnh</h3>
 <table>
 <thead>
 <tr>
@@ -1930,7 +1968,7 @@ Pop-Location
 </tr>
 </tbody>
 </table>
-<h3 id="104-tung-nhom-test-giu-hop-ong-nao">10.4. Từng nhóm test giữ hợp đồng nào?</h3>
+<h3 id="104-từng-nhóm-test-giữ-hợp-đồng-nào">10.4. Từng nhóm test giữ hợp đồng nào?</h3>
 <table>
 <thead>
 <tr>
@@ -2002,7 +2040,7 @@ Pop-Location
 </tbody>
 </table>
 <p><code>verification/tests/__init__.py</code> đánh dấu package test. Khi tìm lỗi, chọn test cùng hợp đồng cần giữ trước, sau đó chạy toàn bộ suite để kiểm các nhánh khác dùng chung parser hoặc tool.</p>
-<h3 id="105-du-lieu-artifact-va-tai-lieu">10.5. Dữ liệu, artifact và tài liệu</h3>
+<h3 id="105-dữ-liệu-artifact-và-tài-liệu">10.5. Dữ liệu, artifact và tài liệu</h3>
 <table>
 <thead>
 <tr>
@@ -2074,7 +2112,7 @@ Pop-Location
 </tbody>
 </table>
 <p>Nếu gửi riêng sổ tay cho GPT, các con số và điều kiện chính đã được ghi trong nội dung. Khi cần kiểm nguồn hoặc bảo vệ một kết luận, mở liên kết trong checkout có mã và artifact tương ứng.</p>
-<h3 id="106-ma-nguon-va-ho-so-rag">10.6. Mã nguồn và hồ sơ RAG</h3>
+<h3 id="106-mã-nguồn-và-hồ-sơ-rag">10.6. Mã nguồn và hồ sơ RAG</h3>
 <table>
 <thead>
 <tr>
@@ -2106,9 +2144,9 @@ Pop-Location
 </tbody>
 </table>
 <p><a id="thay-doi"></a></p>
-<h2 id="11-muon-thay-oi-chuc-nang-nao-thi-sua-o-au">11. Muốn thay đổi chức năng nào thì sửa ở đâu?</h2>
+<h2 id="11-muốn-thay-đổi-chức-năng-nào-thì-sửa-ở-đâu">11. Muốn thay đổi chức năng nào thì sửa ở đâu?</h2>
 <p>Các mục dưới là hướng dẫn phát triển. Những thay đổi mô tả ở dạng “nếu muốn…” chưa được tính vào chức năng đã triển khai hoặc số liệu thực nghiệm hiện tại.</p>
-<h3 id="111-muon-nhap-them-mot-loai-log-hay-mot-kieu-xuat-moi">11.1. Muốn nhập thêm một loại log hay một kiểu xuất mới</h3>
+<h3 id="111-muốn-nhập-thêm-một-loại-log-hay-một-kiểu-xuất-mới">11.1. Muốn nhập thêm một loại log hay một kiểu xuất mới</h3>
 <p><strong>Quyết định đầu tiên</strong> là tệp chứa loại sự kiện đã biết nhưng có hình dạng khác, hay mang ngữ nghĩa hoàn toàn mới. Ví dụ một Sysmon có <code>src.device</code> thay cho <code>Computer</code> vẫn có khái niệm “máy ghi nhận”. Một dòng thống kê tổng hợp theo ngày mà không có event time, host hay flow lại không tự biến thành quan sát kết nối bằng cách đổi tên trường.</p>
 <table>
 <thead>
@@ -2152,7 +2190,7 @@ Pop-Location
 </tbody>
 </table>
 <p><strong>Ví dụ yêu cầu hoàn chỉnh cho một bản sửa intake.</strong> “File có 120 Windows events, 117 Sysmon và 3 event từ provider khác. Sau preview phải thấy 120 event kèm hai bộ đếm. Record 45 phải giữ EventRecordID và UtcTime khớp nguồn. Upload lần hai có <code>reuse_existing=true</code> không thêm hàng. Nếu dòng 87 sai kiểu, báo vị trí và DB không giữ 86 dòng trước.” Tiêu chí cụ thể như vậy giúp phát hiện lỗi dù thông báo UI vẫn báo “đã nhận file”.</p>
-<h3 id="112-muon-them-luat-cai-thien-recall-hoac-giam-false-positive">11.2. Muốn thêm luật, cải thiện recall hoặc giảm false positive</h3>
+<h3 id="112-muốn-thêm-luật-cải-thiện-recall-hoặc-giảm-false-positive">11.2. Muốn thêm luật, cải thiện recall hoặc giảm false positive</h3>
 <ol>
 <li><strong>Viết giả thuyết thành điều kiện kiểm được.</strong> Ghi loại nguồn, trường bắt buộc, cửa sổ giờ/khóa nhóm, cách xử lý thiếu dữ liệu và một tình huống lành tính có cùng bề ngoài. Kiểm raw → normalized có giữ đủ các trường trước khi sửa luật.</li>
 <li><strong>Chọn đúng lớp.</strong> Luật trên một event thêm vào <code>tools/detection.py</code>. Tín hiệu cần thống kê nhiều event có thể cần phép tính ở <code>tools/shared.py</code> rồi dùng kết quả trong detector. Liên hệ giữa event/tiến trình thuộc <code>tools/correlation.py</code>. Tạo <code>rule_id</code> ổn định, evidence IDs, classification, confidence và limitations có căn cứ.</li>
@@ -2161,7 +2199,7 @@ Pop-Location
 <li><strong>Kiểm tra hồi quy.</strong> Thêm ca dương, ca âm gần giống, ca thiếu trường, bản ghi ở biên thời gian và nếu liên quan thì ca hai process khác GUID. Đặt nhãn trước khi chạy. Chạy <code>test_quality</code>, <code>test_multisource</code>, <code>test_case_library</code> và evaluation. So sự thay đổi trên cả benign/negative. Đừng điều chỉnh ngưỡng chỉ để một tệp có tên “C2” cho ra finding.</li>
 <li><strong>Nếu thay ngưỡng có sẵn.</strong> <code>BEACON_MIN_CONNECTIONS</code> và <code>BEACON_MAX_CV</code> đổi qua env, tạo lại API rồi chạy lại đúng scope. Chẳng hạn hạ min từ 6 còn 5 khiến ca <code>short-series</code> có thể bắt đầu khớp. Báo cáo kèm ngưỡng, record cap và phiên bản. Với <code>long_dns_label</code>, ngưỡng 40 là hằng trong mã detector, chưa có biến cấu hình tương ứng.</li>
 </ol>
-<h3 id="113-muon-thay-oi-tuong-quan-agent-hoac-cach-ua-bien-phap">11.3. Muốn thay đổi tương quan, agent hoặc cách đưa biện pháp</h3>
+<h3 id="113-muốn-thay-đổi-tương-quan-agent-hoặc-cách-đưa-biện-pháp">11.3. Muốn thay đổi tương quan, agent hoặc cách đưa biện pháp</h3>
 <table>
 <thead>
 <tr>
@@ -2204,7 +2242,7 @@ Pop-Location
 </tr>
 </tbody>
 </table>
-<h3 id="114-muon-sua-giao-dien-bieu-o-canh-bao-hoac-cau-truc-du-an">11.4. Muốn sửa giao diện, biểu đồ, cảnh báo hoặc cấu trúc dự án</h3>
+<h3 id="114-muốn-sửa-giao-diện-biểu-đồ-cảnh-báo-hoặc-cấu-trúc-dự-án">11.4. Muốn sửa giao diện, biểu đồ, cảnh báo hoặc cấu trúc dự án</h3>
 <table>
 <thead>
 <tr>
@@ -2256,11 +2294,11 @@ Pop-Location
 </tr>
 </tbody>
 </table>
-<h3 id="115-them-tri-thuc-va-thay-oi-retrieval">11.5. Thêm tri thức và thay đổi retrieval</h3>
+<h3 id="115-thêm-tri-thức-và-thay-đổi-retrieval">11.5. Thêm tri thức và thay đổi retrieval</h3>
 <p>Để thêm tài liệu nội bộ, khai báo source và parser, xác nhận quyền dùng, pin lock, chạy dry-run, ingest rồi kiểm phiên bản mới qua search/documents. Khi upstream rút tài liệu, bỏ nguồn khỏi manifest mới và kiểm lại membership ở cả hai snapshot. Đổi encoder, pooling, tokenizer hay cách tạo embedding text yêu cầu chữ ký mới và build lại collection. Giữ snapshot cũ trong thời gian còn job cần sử dụng. Với thay đổi bộ xếp hạng, khóa nhãn trước, so trên cùng corpus, công bố cả no-answer và độ trễ; dùng rubric người duyệt cho kết luận về chất lượng nhận định. <a href="RAG_RUNBOOK.md">Quy trình đã diễn tập</a></p>
 <p><a id="gioi-han"></a></p>
-<h2 id="12-gioi-han-khoa-hoc-va-cach-trinh-bay-khi-bao-ve">12. Giới hạn khoa học và cách trình bày khi bảo vệ</h2>
-<h3 id="121-co-the-khang-inh-en-au">12.1. Có thể khẳng định đến đâu?</h3>
+<h2 id="12-giới-hạn-khoa-học-và-cách-trình-bày-khi-bảo-vệ">12. Giới hạn khoa học và cách trình bày khi bảo vệ</h2>
+<h3 id="121-có-thể-khẳng-định-đến-đâu">12.1. Có thể khẳng định đến đâu?</h3>
 <table>
 <thead>
 <tr>
@@ -2295,7 +2333,7 @@ Pop-Location
 </tr>
 </tbody>
 </table>
-<h3 id="122-nhung-cau-hoi-ong-de-hoi">12.2. Những câu hội đồng dễ hỏi</h3>
+<h3 id="122-những-câu-hội-đồng-dễ-hỏi">12.2. Những câu hội đồng dễ hỏi</h3>
 <p><strong>Tại sao gọi là multi-agent khi offline vẫn chạy được?</strong> Đồ thị chia trách nhiệm theo vai trò điều phối, hai chuyên gia, tương quan, xác minh và đề xuất. Các dữ kiện có thể đo dùng thuật toán Python. Offline giữ quy trình đó để tái lập. Online thêm diễn giải ngôn ngữ và kế hoạch dựa trên evidence. Muốn chứng minh đa tác tử có lợi, phải so phần diễn giải/đề xuất với baseline cùng điều kiện.</p>
 <p><strong>Tại sao chọn cả Sysmon và Zeek?</strong> Sysmon cho tiến trình, đường dẫn và biến đổi trên endpoint. Zeek quan sát từ cảm biến mạng. Một bên có thể liên hệ hoạt động với process, bên kia xác nhận một flow thực sự đi qua vị trí thu. Cả hai còn phụ thuộc cấu hình thu, thời gian, vị trí và độ đầy đủ của bản ghi.</p>
 <p><strong>ATT&amp;CK được dùng như thế nào?</strong> Năm candidate của các luật và đường lookup cũ tiếp tục dùng corpus curated. Kho mở rộng nhập object và mitigation từ STIX đã pin để analyst tra cứu và agent nhận nguồn trước generation. Detector vẫn tự tính CV, dùng ngưỡng số kết nối, chiều dài nhãn và rubric triage của đồ án. Mã candidate không xác nhận mục đích độc hại của một sự kiện.</p>
@@ -2303,11 +2341,14 @@ Pop-Location
 <p><strong>Một counterexample quan trọng của chính dự án là gì?</strong> Hai nguồn APT29 có nhiều event trùng tuple nhưng cửa sổ UTC của cùng thư mục ngày lại rời nhau. Trên bộ mô phỏng 18.997 record, có 99 cặp quan sát kết nối được ghép trong mẫu đầu vào nhưng không có finding C2. Hai kết quả cho thấy nhập được dữ liệu, ghép được kết nối và phát hiện được C2 là ba phép kiểm độc lập.</p>
 <p><strong>Một hướng cải thiện có thể đo được là gì?</strong> Ví dụ so chính sách lấy mẫu đầu kỳ với phương án lấy theo các cửa sổ thời gian trên cùng bộ ca có nhãn đầu/giữa/cuối. Giữ các luật, scope, max_records và môi trường giống nhau. Đo riêng recall ở mức rule và mức event, độ đầy đủ evidence, thời gian và số token. Từ đó mới có cơ sở kết luận thay đổi cải thiện điều gì và tốn chi phí bao nhiêu.</p>
 <p><strong>Đọc đúng kết quả RAG.</strong> Recall@5 tính trên document ID có nhãn; precision dùng mẫu số 5 cố định sau dedup. Một cited ref hợp lệ biểu thị model đã nhận đoạn đó. Entailment và độ thích hợp của hành động cần người đọc so với nguồn/evidence. Đặc biệt, một câu hỏi về sự cố riêng của người dùng có thể trùng từ với corpus và trả hit dù kho không có câu trả lời cho sự cố ấy. Báo rõ tỷ lệ abstain, cold load, trường hợp fallback và số ca hoàn tất trước khi so sánh các mode.</p>
-<h3 id="123-ho-so-can-luu-cung-mot-con-so-trong-tieu-luan">12.3. Hồ sơ cần lưu cùng một con số trong tiểu luận</h3>
+<h3 id="123-hồ-sơ-cần-lưu-cùng-một-con-số-trong-tiểu-luận">12.3. Hồ sơ cần lưu cùng một con số trong tiểu luận</h3>
 <ul>
 <li><strong>Đầu vào</strong> gồm nguồn gốc, loại thật/mô phỏng, file và SHA-256, số bản ghi mỗi nguồn, thời gian UTC, cách định nhãn và nơi giữ bản gốc.</li>
 <li><strong>Thí nghiệm</strong> gồm phiên bản mã hoặc commit kèm ghi nhận thay đổi local, cấu hình không chứa bí mật, DB, mode/model/strategy, ngưỡng luật, cách lấy mẫu và ID cuộc điều tra.</li>
 <li><strong>Kết quả</strong> gồm tổng nhập, tổng trong scope, tổng được xét, số finding theo rule, số loại/cặp quan hệ, ít nhất một mã evidence có thể đối chứng, trạng thái AI và nguồn đề xuất.</li>
 <li><strong>Diễn giải</strong> gồm giả thuyết, khả năng lành tính, giới hạn thu thập/lấy mẫu, biện pháp có điều kiện, người xác minh và phép đo để đánh giá sau xử lý.</li>
 </ul>
-<p><strong>Nguồn đọc tiếp.</strong> Microsoft mô tả sự kiện và đặc tính của Sysmon. Tài liệu Zeek giải thích sự liên hệ giữa conn, HTTP, DNS và các stream khác. MITRE mô tả các kỹ thuật được dùng để gắn nhãn candidate. Các file nguồn và báo cáo nội bộ ở những chương trước là căn cứ cho điều kiện luật và số đo riêng của đồ án. <a href="https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon">Microsoft Sysmon</a> · <a href="https://docs.zeek.org/en/current/tutorial/logs.html">Zeek logs</a> · <a href="https://attack.mitre.org/techniques/T1547/001/">Run Keys / Startup Folder</a> · <a href="https://attack.mitre.org/techniques/T1053/005/">Scheduled Task</a> · <a href="https://attack.mitre.org/techniques/T1543/003/">Windows Service</a> · <a href="https://attack.mitre.org/techniques/T1071/001/">Web Protocols</a> · <a href="https://attack.mitre.org/techniques/T1071/004/">DNS</a></p></body></html>
+<p><strong>Nguồn đọc tiếp.</strong> Microsoft mô tả sự kiện và đặc tính của Sysmon. Tài liệu Zeek giải thích sự liên hệ giữa conn, HTTP, DNS và các stream khác. MITRE mô tả các kỹ thuật được dùng để gắn nhãn candidate. Các file nguồn và báo cáo nội bộ ở những chương trước là căn cứ cho điều kiện luật và số đo riêng của đồ án. <a href="https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon">Microsoft Sysmon</a> · <a href="https://docs.zeek.org/en/current/tutorial/logs.html">Zeek logs</a> · <a href="https://attack.mitre.org/techniques/T1547/001/">Run Keys / Startup Folder</a> · <a href="https://attack.mitre.org/techniques/T1053/005/">Scheduled Task</a> · <a href="https://attack.mitre.org/techniques/T1543/003/">Windows Service</a> · <a href="https://attack.mitre.org/techniques/T1071/001/">Web Protocols</a> · <a href="https://attack.mitre.org/techniques/T1071/004/">DNS</a></p>
+
+</body>
+</html>

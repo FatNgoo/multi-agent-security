@@ -1,51 +1,42 @@
 """Preview a batch with the API parser before explicitly storing the selected files."""
 import hashlib
-from html import escape
 
 import streamlit as st
 
 from overview_ui import SOURCE_NAMES
+from records_ui import record_table
 
 
-def render(api, analyze, stamp):
-    st.title("Nhập log")
-    main, side = st.columns([2.2, 1], gap="medium")
-    with main, st.container(border=True, key="intake_panel"):
-        st.subheader("Tệp tải lên")
+def render(api, analyze, navigate):
+    with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+        st.title("Nhập log", width="content")
+        st.button("Mở kho log", icon=":material/folder_open:", on_click=navigate, args=("Kho log",))
+    with st.container(border=True, key="intake_panel"):
         revision = st.session_state.get("import_revision", 0)
-        files = st.file_uploader("Chọn log từ máy", accept_multiple_files=True,
-                                 type=["evtx", "xml", "jsonl", "ndjson", "json", "log", "tsv", "txt"], key=f"files_{revision}",
-                                 help="Windows EVTX, JSON OTRF, Sysmon XML/JSONL, Zeek hoặc web access IIS/Apache.")
-        st.caption("EVTX · XML · JSON · JSONL · NDJSON · LOG · TSV · TXT　 |　 Tối đa 50 tệp mỗi lượt")
+        files = st.file_uploader("Chọn tệp để xem trước", accept_multiple_files=True,
+                                 type=["evtx", "xml", "jsonl", "ndjson", "json", "log", "tsv", "txt"],
+                                 key=f"files_{revision}", help="Tối đa 50 tệp mỗi lượt nhập.")
         if len(files) > 50:
             st.warning("Chọn tối đa 50 tệp cho một lượt nhập.")
         elif files:
-            preview_batch(files, api, stamp)
+            preview_batch(files, api)
     receipt = st.session_state.get("import_receipt")
-    with side, st.container(border=True, key="recent_panel"):
-        st.subheader("Mới nhập")
-        recent = api("GET", "/api/v1/datasets", params={"limit": 5})
-        if recent == []:
-            st.caption("Kho log đang trống.")
-        for row in recent or []:
-            filename = escape(row["filename"])
-            source = escape(SOURCE_NAMES.get(row["source"], row["source"]))
-            st.markdown(f'<div class="intake-file"><strong>{filename}</strong><span>{source} · {row["total_records"]:,} bản ghi</span><small>{escape(stamp(row["created_at"], True))} UTC</small></div>', unsafe_allow_html=True)
     if receipt:
-        with main, st.container(border=True):
-            st.subheader("Lượt nhập vừa lưu")
-            st.dataframe([{"Tệp": r["filename"], "Nguồn": SOURCE_NAMES[r["source"]],
-                           "Trạng thái": "Dùng lại bản đã lưu" if r["status"] == "reused" else "Đã lưu",
-                           "Bản ghi thêm": r["imported_records"]} for r in receipt], hide_index=True, width="stretch")
+        with st.container(border=True):
+            st.subheader(f"Lượt nhập vừa lưu · {len(receipt)} tệp")
             ids = list(dict.fromkeys(r["dataset_id"] for r in receipt))
             if len(ids) > 20:
                 labels = {r["dataset_id"]: r["filename"] for r in receipt}
-                ids = st.multiselect("Chọn tối đa 20 tệp cho một lần phân tích", ids,
-                                     format_func=labels.get, max_selections=20)
+                ids = st.multiselect("Chọn tối đa 20 tệp để phân tích", ids, format_func=labels.get, max_selections=20)
             st.button("Phân tích các tệp đã lưu", on_click=analyze, args=(ids,), disabled=not ids, type="primary")
+            with st.expander("Chi tiết lượt nhập"):
+                st.dataframe([{"Tệp": r["filename"], "Nguồn": SOURCE_NAMES[r["source"]],
+                               "Trạng thái": "Dùng lại" if r["status"] == "reused" else "Đã lưu",
+                               "Bản ghi thêm": r["imported_records"]} for r in receipt],
+                             hide_index=True, width="stretch")
 
 
-def preview_batch(files, api, stamp):
+def preview_batch(files, api):
     digests = [hashlib.sha256(f.getbuffer()).hexdigest() for f in files]
     sources = []
     with st.expander("Cấu hình nguồn log"):
@@ -86,9 +77,11 @@ def preview_batch(files, api, stamp):
     if not rows:
         return
     st.subheader(f"Xem trước · {sum(r['Bản ghi'] for r in rows):,} bản ghi")
-    st.dataframe(rows, column_order=["Tệp", "Nguồn", "Bản ghi", "Khi lưu"], width="stretch", hide_index=True)
-    with st.expander("Thời gian và mã băm"):
-        st.dataframe(rows, column_order=["Tệp", "Bắt đầu UTC", "Kết thúc UTC", "SHA-256"], width="stretch", hide_index=True)
+    selection = record_table(rows, rows, key="intake_preview", id_field="SHA-256",
+                             columns=["Tệp", "Bản ghi", "Khi lưu", "Nguồn"])
+    if selection:
+        st.caption(f'{selection["Bắt đầu UTC"]} – {selection["Kết thúc UTC"]} UTC')
+        st.code(selection["SHA-256"])
     if len(valid) != len(files):
         st.warning(f"{len(files) - len(valid)} tệp cần kiểm tra. Chỉ các tệp trong bảng xem trước sẽ được lưu.")
     if st.button(f"Lưu {len(valid)} tệp", type="primary", icon=":material/save_alt:"):

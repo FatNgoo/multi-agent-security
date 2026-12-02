@@ -17,36 +17,23 @@ def search_page(api):
     if not state:
         return
     counts = state["counts"]
-    st.caption(
-        f"{counts.get('documents', 0)} tài liệu · {counts.get('chunks', 0)} đoạn · "
-        f"BM25 {state['lexical']} · vector {state['dense']}"
-    )
-    if state["active_snapshot"]:
-        st.caption("Snapshot " + state["active_snapshot"])
     if not state["enabled"]:
         st.info("Kho mở rộng đang tắt. Tra cứu hiện dùng corpus ATT&CK cục bộ.")
     sources = api("GET", "/api/v1/knowledge/sources") or {}
     with st.form("rag-search"):
         query = st.text_input("Câu hỏi hoặc mã tài liệu", value="Sysmon Event ID 13", max_chars=1000)
-        columns = st.columns(3)
-        source = columns[0].multiselect("Nguồn", [s["source_id"] for s in sources.get("items", [])])
-        kind = columns[1].multiselect(
-            "Loại tài liệu",
-            [
-                "attack_technique",
-                "attack_mitigation",
-                "forensic_artifact",
-                "log_reference",
-                "investigation_playbook",
-                "detection_rule",
-                "custom_reference",
-            ],
-        )
-        domain = columns[2].multiselect("Tactic ATT&CK", ["persistence", "command-and-control"])
-        mode = st.selectbox(
-            "Phương pháp", list(dict.fromkeys([state["mode"], "bm25", "dense", "hybrid", "legacy"]))
-        )
-        submitted = st.form_submit_button("Tìm tài liệu")
+        with st.expander("Bộ lọc và phương pháp tìm"):
+            columns = st.columns(2)
+            source = columns[0].multiselect("Nguồn", [s["source_id"] for s in sources.get("items", [])])
+            kind = columns[1].multiselect("Loại tài liệu", [
+                "attack_technique", "attack_mitigation", "forensic_artifact", "log_reference",
+                "investigation_playbook", "detection_rule", "custom_reference",
+            ])
+            domain = columns[0].multiselect("Chiến thuật ATT&CK", ["persistence", "command-and-control"])
+            mode = columns[1].selectbox(
+                "Phương pháp", list(dict.fromkeys([state["mode"], "bm25", "dense", "hybrid", "legacy"]))
+            )
+        submitted = st.form_submit_button("Tìm tài liệu", type="primary")
     if submitted and query.strip():
         result = api(
             "POST",
@@ -65,8 +52,7 @@ def search_page(api):
         if not result["hits"]:
             st.info("Chưa có tài liệu phù hợp.")
         for row in result["hits"]:
-            with st.container(border=True):
-                st.write(f"{row['rank']}. {row['title']}")
+            with st.expander(f"{row['title']} · {row['source_id']}", expanded=row["rank"] == 1):
                 st.text(row["excerpt"])
                 st.caption(
                     f"{row['source_id']} · {row['locator']} · {row['retrieval_reason']} · {row['source_revision']}"
@@ -76,6 +62,11 @@ def search_page(api):
                 elif row["knowledge_type"] == "detection_rule":
                     st.caption("Luật tham khảo · chưa thực thi trong detector")
                 source_link(row)
+    with st.expander("Thông tin chỉ mục"):
+        st.caption(f"{counts.get('documents', 0):,} tài liệu · {counts.get('chunks', 0):,} đoạn")
+        st.caption(f"BM25 {state['lexical']} · vector {state['dense']}")
+        if state["active_snapshot"]:
+            st.code(state["active_snapshot"])
 
 
 def report_view(result):
