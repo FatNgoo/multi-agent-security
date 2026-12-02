@@ -566,7 +566,7 @@ Chi tiết bộ `Persistence_C2_Test_Logs` là 7.625 Sysmon, 5.686 conn, 1.270 D
 
 Các kết quả DeepSeek ở bảng trên là **báo cáo lịch sử**. Chúng chứng minh những lần chạy được ghi đã cho kết quả nào. Tình trạng khóa, quota, tên model thực sự được tài khoản cấp và độ sẵn sàng hiện tại của API cần đo ở thời điểm muốn báo cáo. Khi chuyển file sổ tay sang máy khác, các UUID/hyperlink localhost bên trong artifact chỉ mở lại được nếu đúng DB còn lưu job.
 
-[Đối chiếu APT29](APT29_COMPOUND.md) · [Số liệu APT29 từng ngày](../verification/artifacts/apt29/results.json) · [Lượt DeepSeek Day 1](../verification/artifacts/apt29/day1-deepseek.json) · [Bảng DeepSeek từng tệp](../verification/artifacts/deepseek-testcases.md) · [Manifest bộ 18.997 bản ghi](../testcase/Persistence_C2_Test_Logs/manifest.json)
+[Đối chiếu APT29](APT29_COMPOUND.md) · Số liệu APT29 từng ngày (`verification/artifacts/apt29/results.json`) · Lượt DeepSeek Day 1 (`verification/artifacts/apt29/day1-deepseek.json`) · Bảng DeepSeek từng tệp (`verification/artifacts/deepseek-testcases.md`) · Manifest bộ 18.997 bản ghi (`testcase/Persistence_C2_Test_Logs/manifest.json`)
 
 ### 9.3. 17 kịch bản dùng để đánh giá tự động
 
@@ -656,7 +656,6 @@ multi-agent-security/
 | File | Trách nhiệm và nơi dùng |
 |---|---|
 | [README.md](../README.md) | Điểm vào cho người cài dự án, mô tả chức năng và cách khởi động. Khi hướng dẫn khác nhau về hành vi, đối chiếu với backend và test của chức năng đó. |
-| [DESIGN-red-team.md](../DESIGN-red-team.md) | Đề xuất mỹ thuật nền tối Dark Crimson được lưu ở gốc. Chủ đề đang chạy lấy từ CSS và config Streamlit của sản phẩm. Đây là lý do có thể thấy hai bảng màu khác nhau trong cùng repo. |
 | [.gitignore](../.gitignore) | Quy định Git bỏ qua môi trường ảo, bí mật, DB, cache, artifact và log thực nghiệm cục bộ. Khi chia sẻ repo, một số báo cáo chạy cũ có thể chỉ còn trên máy tác giả. |
 | [.vscode/settings.json](../.vscode/settings.json) | Thiết lập editor cho terminal Python dùng env file. Docker lấy biến từ Compose. |
 | [product/compose.yaml](../product/compose.yaml) | Định nghĩa ba service, điều kiện DB healthy, bind cổng và volume sản phẩm. |
@@ -785,7 +784,6 @@ Các file `__init__.py` ở `product/app` và các package con xác lập cấu 
 | [REAL_MACHINE_LAB.md](REAL_MACHINE_LAB.md) và [DOI_CHIEU_LOG.md](DOI_CHIEU_LOG.md) | Dựng môi trường thu log và đối chiếu một kết nối từ nguồn tới dashboard |
 | [TESTCASE_WINDOWS.md](TESTCASE_WINDOWS.md) và [APT29_COMPOUND.md](APT29_COMPOUND.md) | Hướng dẫn làm việc với tệp Windows và bộ nhiều nguồn APT29 cùng các kết quả đối chứng |
 | [EVALUATION.md](EVALUATION.md) | Phương pháp/giới hạn đánh giá. Chọn số liệu đúng với phiên bản, chế độ và phạm vi báo cáo |
-| [PROJECT_BRIEF_FOR_GPT.md](PROJECT_BRIEF_FOR_GPT.md) | Hồ sơ tóm tắt đã có cho đề cương. Sổ tay hiện tại bổ sung chi tiết parser, thuật toán, hợp đồng API, thực nghiệm và bản đồ mã theo bản đang đọc |
 
 Nếu gửi riêng sổ tay cho GPT, các con số và điều kiện chính đã được ghi trong nội dung. Khi cần kiểm nguồn hoặc bảo vệ một kết luận, mở liên kết trong checkout có mã và artifact tương ứng.
 

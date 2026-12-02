@@ -1,5 +1,7 @@
 # Kiểm thử log đã tải trong thư mục testcase
 
+Để thử ví dụ EVTX bên dưới, lấy tệp `Persistence/evasion_persis_hidden_run_keyvalue_sysmon_13.evtx` từ [EVTX Attack Samples](https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES) và đặt vào `testcase/Persistence/` ở gốc dự án. Các bước OTRF dùng bộ log tải riêng ở cuối tài liệu. Bộ [log mô phỏng](../verification/logs/samples/) đi kèm bản clone.
+
 ## Thử một EVTX trên giao diện
 
 1. Mở [giao diện kiểm thử](http://localhost:18501) hoặc [sản phẩm](http://localhost:8501). Chọn **Nhập log → Chọn log từ máy**.
@@ -37,7 +39,7 @@ Có thể chọn đến 50 tệp một lượt lưu và đến 20 tệp trong m�
 | IIS và Apache access | 2 | 4.298 + 2.661 |
 | PCAP | 1 | 110 kết nối và 130 bản ghi DNS do Zeek trích xuất |
 
-Mỗi đầu vào đã qua xem trước, kiểm SHA-256 của tệp nhập, lưu vào PostgreSQL kiểm thử, truy lại bằng chứng qua API và chạy điều tra Offline. Tệp PCAP tạo hai dataset tương ứng hai log Zeek. Báo cáo JSON ghi tên tệp, số bản ghi nhập, số bản ghi thực sự được điều tra, số phát hiện và investigation ID. [Báo cáo theo từng tệp](../verification/artifacts/downloaded-logs.json)
+Mỗi đầu vào đã qua xem trước, kiểm SHA-256 của tệp nhập, lưu vào PostgreSQL kiểm thử, truy lại bằng chứng qua API và chạy điều tra Offline. Tệp PCAP tạo hai dataset tương ứng hai log Zeek. Báo cáo JSON ghi tên tệp, số bản ghi nhập, số bản ghi thực sự được điều tra, số phát hiện và investigation ID. Báo cáo theo từng tệp (`verification/artifacts/downloaded-logs.json`)
 
 Tệp `cmd_userinitmprlogonscript_batch_2020-10-1922471810.json` có 122 dòng. 108 sự kiện Sysmon có `UtcTime`. 14 dòng khác chỉ có `TimeCreated` thiếu múi giờ. Giao diện báo số dòng bỏ qua trước khi lưu. Với OTRF, ứng dụng ưu tiên `UtcTime`, tiếp theo là `TimeCreated` có múi giờ, rồi đến `@timestamp` của bộ thu. Các trường gốc được giữ để kiểm lại.
 

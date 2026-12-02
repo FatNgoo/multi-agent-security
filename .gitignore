@@ -1,25 +1,30 @@
 .venv/
-.env
 __pycache__/
 .pytest_cache/
+.ruff_cache/
 *.pyc
+
+# Local configuration and databases
+.env
+.env.*
+!.env.example
 *.db
+*.db-wal
+*.db-shm
+*.db-journal
 .pytest-db*
+/product/knowledge-data/
+/product/model-cache/
+
+# Downloaded corpora, captures and generated verification outputs
+/testcase/
 /verification/artifacts/
 /verification/logs/archive/
 /verification/logs/captures/*
 !/verification/logs/captures/.gitkeep
-/*.md
-/testcase/
-/docs/
-# Keep the existing local docs policy, with the RAG deliverables available to Git.
-!/docs/
-/docs/*
-!/docs/RAG_IMPLEMENTATION_STATUS.md
-!/docs/RAG_RUNBOOK.md
-!/docs/RAG_EVALUATION.md
-!/docs/RAG_ARCHITECTURE.md
-!/docs/SO_TAY_KY_THUAT_TOAN_BO_DO_AN.md
-!/docs/SO_TAY_KY_THUAT_TOAN_BO_DO_AN.html
-/product/knowledge-data/
-/product/model-cache/
+
+# Private working notes and local export
+/DESIGN-red-team.md
+/docs/PROJECT_BRIEF_FOR_GPT.md
+/docs/CODEX_RAG_UPGRADE_SPEC.md
+/docs/RAG_RUNBOOK.html

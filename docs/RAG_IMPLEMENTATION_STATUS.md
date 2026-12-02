@@ -1,5 +1,7 @@
 # Nhật ký triển khai RAG
 
+Các đường dẫn dưới `verification/artifacts/` chỉ kết quả lưu trên máy đã chạy thí nghiệm.
+
 ## A0 · DONE
 
 Checkout `semi-final`, commit `1ddd8668da3c478a1221e1a7e90401fe53582847`. Không tìm thấy AGENTS.md. Spec và sổ tay Markdown nằm trong `docs/`, thư mục này đang bị ignore bởi thay đổi .gitignore có sẵn. Các tệp tài liệu mới được giao trong workspace. Audit đối chiếu attack.lookup (5 bản ghi), SharedTools.conditions/events, các node LangGraph, create_job/run_claimed_job, hai API report và hai Compose. DB kiểm thử pytest và evaluate dùng hai thư mục SQLite tạm độc lập. Baseline HTTP dùng cổng 18000, kiểm environment trước khi ghi.
@@ -55,7 +57,7 @@ Các lệnh dưới đây dùng Python của .venv, working directory và môi t
 
 **Quyết định bàn giao.** Verification đang chạy hybrid E5. Cấu hình mặc định trong file vẫn cho phép dùng image nhẹ và BM25. BGE-M3 được đo riêng trên host. Reranker là nhánh tùy chọn, chưa có kết quả R4. Kho raw/weights/DB và mọi dataset demo thuộc verification. Khi Docker Desktop được bật ở A0, restart policy cũng khởi động các container product đã có. Các lệnh dựng/nạp/rollback/điều tra chỉ nhắm verification. Danh sách mapping thật, giới hạn no-answer 1/8 và cách chấm thủ công nằm ở [báo cáo đánh giá](RAG_EVALUATION.md).
 
-Lượt demo cuối cùng mở lại job cũ và tìm thành công “Windows Registry Run Keys” bằng hybrid. Kết quả có technique T1547.001, mitigation M1024 và artifact WindowsRunKeys với locator. Edge hiển thị WMI cùng năm đường dẫn nguồn và nhãn *knowledge only*. Sổ tay HTML mở offline với 31 bảng, sơ đồ SVG nhúng và toàn bộ liên kết mục lục trỏ đúng mục. [Truy vấn Run Keys](../verification/artifacts/rag/docker-registry-example.json) · [Trạng thái demo](../verification/artifacts/rag/docker-delivery.json) · [Cổng và volume của hai stack](../verification/artifacts/rag/compose-isolation.json)
+Lượt demo cuối cùng mở lại job cũ và tìm thành công “Windows Registry Run Keys” bằng hybrid. Kết quả có technique T1547.001, mitigation M1024 và artifact WindowsRunKeys với locator. Edge hiển thị WMI cùng năm đường dẫn nguồn và nhãn *knowledge only*. Sổ tay HTML mở offline với 31 bảng, sơ đồ SVG nhúng và toàn bộ liên kết mục lục trỏ đúng mục. Truy vấn Run Keys (`verification/artifacts/rag/docker-registry-example.json`) · Trạng thái demo (`verification/artifacts/rag/docker-delivery.json`) · Cổng và volume của hai stack (`verification/artifacts/rag/compose-isolation.json`)
 
 ## Danh sách tệp sửa và thêm
 

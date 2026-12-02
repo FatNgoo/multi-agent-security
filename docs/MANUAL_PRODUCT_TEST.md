@@ -52,7 +52,7 @@ Khóa API chỉ nằm trong `product/.env`, không copy vào thư mục log ho�
 Mở Docker Desktop, đợi engine sẵn sàng. Từ root repository trên PowerShell:
 
 ```powershell
-Set-Location F:\TLCN_ATTT\Projects\multi-agent-security\product
+Set-Location .\product
 docker compose config --quiet
 docker compose up --build -d
 docker compose ps
@@ -63,7 +63,7 @@ Nếu là một bản clone mới và chưa có `.env`, dùng `Copy-Item .env.ex
 `POSTGRES_PASSWORD` trước khi chạy. Giữ nguyên `.env` đã có; không chép mẫu đè API key.
 
 Health phải có `status: healthy`, `environment: product`. Mở `http://localhost:8501`,
-nhấn Ctrl+F5 để bỏ phiên giao diện cũ. Với database mới, **Tổng quan** hiển thị 0 bản ghi. Nút **Nhập log** mở màn hình xem trước. Mục **Theo dõi** cho xem lịch sử và cảnh báo.
+nhấn Ctrl+F5 để bỏ phiên giao diện cũ. Với database mới, **Tổng quan** hiển thị 0 bản ghi. Nút **Nhập log** mở màn hình xem trước. Trên thanh bên, chọn **Lịch sử phân tích** để mở lại kết quả hoặc **Cảnh báo** để cập nhật trạng thái xử lý.
 
 Bạn có thể đọc trạng thái mà không ghi dữ liệu:
 

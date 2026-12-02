@@ -433,7 +433,7 @@ mới, lưu file gốc vào <code>captures/</code> <strong>trước khi upload</
 Khóa API chỉ nằm trong <code>product/.env</code>, không copy vào thư mục log hoặc gói bằng chứng.</p>
 <h2 id="4-khởi-chạy-sản-phẩm">4. Khởi chạy sản phẩm</h2>
 <p>Mở Docker Desktop, đợi engine sẵn sàng. Từ root repository trên PowerShell:</p>
-<pre class="hljs"><code><div><span class="hljs-built_in">Set-Location</span> F:\TLCN_ATTT\Projects\multi<span class="hljs-literal">-agent-security</span>\product
+<pre class="hljs"><code><div><span class="hljs-built_in">Set-Location</span> .\product
 docker compose config <span class="hljs-literal">--quiet</span>
 docker compose up <span class="hljs-literal">--build</span> <span class="hljs-literal">-d</span>
 docker compose <span class="hljs-built_in">ps</span>
