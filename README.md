@@ -6,30 +6,24 @@ Backend dùng FastAPI và LangGraph, giao diện dùng Streamlit. Chế độ **
 
 ## Chạy lần đầu bằng Docker
 
-Cần Docker Desktop với Docker Compose. Từ thư mục gốc của bản clone, mở PowerShell và tạo cấu hình cho sản phẩm.
+Từ thư mục gốc của bản clone, chạy Docker Compose v2.24 trở lên.
 
 ```powershell
-Set-Location product
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose -f product/compose.yaml up -d --build
 ```
 
-Trong lần cài mới, mở `.env`, thay giá trị mẫu của `POSTGRES_PASSWORD` bằng mật khẩu riêng và giữ `AGENT_MODE=offline` để thử bằng dữ liệu mẫu. Sau đó chạy trong cùng cửa sổ:
+Mở [giao diện điều tra](http://localhost:8501), chọn **Kho tri thức** và tìm **Sysmon Event ID 13**. Lần đầu API tự nạp 209 tài liệu từ 5 nguồn vào PostgreSQL. Kiểm tra mã snapshot, số tài liệu và trạng thái `lexical: ready` tại [trạng thái kho](http://localhost:8000/api/v1/knowledge/status). Docker cần mạng để tải image và dependency khi build lần đầu. Việc nạp và tra cứu bộ BM25 chạy cục bộ.
 
-```powershell
-docker compose config --quiet
-docker compose up --build -d
-docker compose ps
-Invoke-RestMethod http://localhost:8000/health
-```
+Chế độ mặc định là Offline. Để dùng Gemini hoặc DeepSeek, sao chép `product/.env.example` thành `product/.env`, điền khóa của bạn rồi chạy lại lệnh Compose. Bản cài mới tạo mật khẩu riêng trong volume `db-auth`. Giữ `POSTGRES_PASSWORD` trống khi dùng mật khẩu tự sinh. Với bản cài đã dùng mật khẩu riêng, tiếp tục dùng giá trị đó. Sao lưu `db-auth` cùng `pgdata` khi di chuyển bản cài dùng mật khẩu tự sinh.
 
-Khi API trả về `status: healthy`, mở [giao diện điều tra](http://localhost:8501). Swagger cung cấp danh sách endpoint, schema và ví dụ request tại [tài liệu API](http://localhost:8000/docs). PostgreSQL lưu các lần nhập và kết quả điều tra trong Docker volume. Để dừng ứng dụng và giữ dữ liệu, chạy `docker compose down` trong thư mục `product/`.
+Lệnh `docker compose -f product/compose.yaml down` dừng ứng dụng và giữ các volume. Khi khởi động lại, API dùng snapshot đang hoạt động. [Cách đóng gói lại bộ tri thức](product/knowledge/README.md) · [Tài liệu API](http://localhost:8000/docs)
 
 ## Điều tra thử với dữ liệu có sẵn
 
 1. Vào **Nhập log**, chọn hai tệp `synthetic-sysmon.jsonl` và `synthetic-zeek_conn.jsonl` trong [thư mục mẫu](verification/logs/samples/). Giữ chế độ nhận diện nguồn tự động, kiểm tra số bản ghi rồi bấm **Lưu 2 tệp**.
 2. Chọn **Phân tích các tệp đã lưu** và chế độ **Offline**. Trong **Phạm vi và tùy chọn**, nhập host `WIN-LAB-01`, IP `192.0.2.10` và xác nhận ánh xạ. Hai giá trị này thuộc cùng thiết bị trong bộ mẫu. Giữ khoảng thời gian của các tệp rồi bấm **Phân tích log**.
 3. Đọc dấu vết ở **Nhận định**. Mở **Bằng chứng**, chọn một dòng để so bản ghi chuẩn hóa với log gốc. Xem các bước xử lý trong **Biện pháp** và tải Markdown hoặc JSON ở **Báo cáo**.
-4. Mở lại lượt vừa chạy từ **Lịch sử phân tích**. Nếu kết quả đạt ngưỡng tạo cảnh báo, vào **Cảnh báo** để tiếp nhận, ghi chú và cập nhật trạng thái.
+4. Vào **Phân tích**, tìm theo tên hoặc mã (ví dụ `DT-000123`), rồi bấm **Mở**. Trong **Quản lý cuộc điều tra**, bạn có thể đổi tên hoặc phân tích lại với phạm vi cũ. Nếu kết quả đạt ngưỡng tạo cảnh báo, vào **Cảnh báo** để tiếp nhận, ghi chú và cập nhật trạng thái.
 
 **Tổng quan** mở **Bàn giám sát**. Bộ lọc 24 giờ mặc định tính từ sự kiện mới nhất của nguồn đã chọn, nên vẫn dùng được với log lịch sử. **Kho log** cho chọn lại tệp đã nhập. **MITRE ATT&CK** và **Kho tri thức** dùng để tra cứu tài liệu khi cần đối chiếu nhận định.
 

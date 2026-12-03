@@ -7,7 +7,7 @@ import pytest
 
 from app.agents.provider_runtime import completion, decode_json, diagnostics, output_format, ProviderBudgetError, ProviderOutputError
 from app.config import settings
-from app.schemas.domain import Assessment
+from app.schemas.domain import Assessment, ResponsePlan
 from app.tools.shared import Cancelled
 
 
@@ -130,6 +130,27 @@ def test_gemini_schema_requires_a_list_of_limitations():
     assert schema['type'] == 'json_schema'
     assert schema['json_schema']['schema']['properties']['limitations']['type'] == 'array'
     assert output_format('deepseek', Assessment) == {'type': 'json_object'}
+
+
+def test_gemini_response_schema_keeps_types_and_validates_lengths_locally():
+    schema = output_format('gemini', ResponsePlan)['json_schema']['schema']
+    assert schema['properties']['steps']['type'] == 'array'
+    assert 'maxItems' not in str(schema) and 'maxLength' not in str(schema)
+    with pytest.raises(ValueError):
+        decode_json('{"summary":"test","steps":[]}', ResponsePlan)
+
+
+def test_specialists_leave_tokens_for_the_response(monkeypatch):
+    monkeypatch.setattr(settings, 'max_llm_tokens', 3000)
+    budget = Budget(reserved=1)
+    budget.tokens['prompt'] = 1900
+    client = Client()
+    options = dict(messages=[{'role': 'user', 'content': 'test'}], max_tokens=2000)
+    with pytest.raises(ProviderBudgetError):
+        completion(client, budget, 'c2', 'deepseek', **options)
+    assert not client.calls
+    completion(client, budget, 'response', 'deepseek', **options)
+    assert 128 <= client.calls[0]['max_tokens'] < 1100
 
 
 def test_usage_counts_thinking_tokens_in_reported_total():

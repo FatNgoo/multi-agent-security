@@ -1,5 +1,7 @@
 """Build derived indexes before switching the active SQL pointer in a short transaction."""
 
+import gzip
+import json
 import re
 import time
 from collections import Counter
@@ -14,8 +16,9 @@ from app.config import settings
 from app.db.database import SessionLocal, engine
 from app.rag import tables as t
 from app.rag.ingestion.parsers import parse
-from app.rag.ingestion.sources import BUNDLE, PARSER_VERSION, inside, read_lock, registry, save_json, utc_now
-from app.rag.schemas import Link, digest
+from app.rag.ingestion.sources import BUNDLE, PARSER_VERSION, atomic_write, inside, read_lock, registry, save_json, utc_now
+from app.rag.repository import active_snapshot
+from app.rag.schemas import Link, Record, digest
 
 CHUNKER = "section-window-2"
 NAMESPACE = UUID("bc5029b1-b8cc-46bb-a631-4307532bda19")
@@ -109,14 +112,47 @@ def collect():
     return records, relations, manifest
 
 
+STARTER = BUNDLE / "starter-bm25.json.gz"
+
+
+def package_bm25(path):
+    """Pack normalized records from verified sources that reproduce the active snapshot."""
+    records, links, manifest = collect()
+    with SessionLocal() as db:
+        expected = active_snapshot(db)
+    if not expected:
+        raise ValueError("no_active_snapshot")
+    corpus = records, links, manifest
+    _build("bm25", True, False, None, time.monotonic(), None, corpus, expected)
+    data = {"format": 1, "snapshot_id": expected, "manifest": manifest,
+            "records": [r.model_dump(mode="json") for r in records.values()],
+            "links": [link.model_dump() for link in links]}
+    raw = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    atomic_write(path, gzip.compress(raw, mtime=0))
+    return {"snapshot_id": expected, "documents": len(records), "bytes": path.stat().st_size}
+
+
+def load_starter():
+    with gzip.open(STARTER, "rt", encoding="utf-8") as stream:
+        data = json.load(stream)
+    if data["format"] != 1 or not re.fullmatch(r"[a-f0-9]{64}", data["snapshot_id"]):
+        raise ValueError("invalid_starter_format")
+    records = [Record.model_validate(row) for row in data["records"]]
+    links = [Link.model_validate(row) for row in data["links"]]
+    return ({r.document_id: r for r in records}, links, data["manifest"]), data["snapshot_id"]
+
+
 @contextmanager
-def publisher():
+def publisher(wait=False):
     root = settings.rag_knowledge_dir
     root.mkdir(parents=True, exist_ok=True)
-    with FileLock(str(root / "publisher.lock"), timeout=1), engine.connect() as conn:
+    with FileLock(str(root / "publisher.lock"), timeout=-1 if wait else 1), engine.connect() as conn:
         pg = conn.dialect.name == "postgresql"
-        if pg and not conn.scalar(text("SELECT pg_try_advisory_lock(72419423)")):
-            raise RuntimeError("publisher_busy")
+        if pg:
+            if wait:
+                conn.execute(text("SELECT pg_advisory_lock(72419423)"))
+            elif not conn.scalar(text("SELECT pg_try_advisory_lock(72419423)")):
+                raise RuntimeError("publisher_busy")
         try:
             yield
         finally:
@@ -162,16 +198,22 @@ def discard_failed_staging(build_id):
         return "requires_review"
 
 
-def build(mode="bm25", dry_run=False, rebuild=False, dense=None):
+def build(mode="bm25", dry_run=False, rebuild=False, dense=None, *, seed_if_empty=False):
     started = time.monotonic()
     if dry_run:
         return _build(mode, True, rebuild, dense, started, None)
-    with publisher():
+    with publisher(wait=seed_if_empty):
+        corpus = expected = None
+        if seed_if_empty:
+            with SessionLocal() as db:
+                if current := active_snapshot(db):
+                    return {"snapshot_id": current, "reused": True}
+            corpus, expected = load_starter()
         build_id = uuid4().hex
         with SessionLocal.begin() as db:
             db.execute(insert(t.builds).values(id=build_id, started_at=utc_now(), status="staging"))
         try:
-            summary = _build(mode, dry_run, rebuild, dense, started, build_id)
+            summary = _build(mode, dry_run, rebuild, dense, started, build_id, corpus, expected)
         except Exception as exc:
             reason = str(exc).partition(":")[0]
             failure = {
@@ -193,8 +235,8 @@ def build(mode="bm25", dry_run=False, rebuild=False, dense=None):
         return summary
 
 
-def _build(mode, dry_run, rebuild, dense, started, build_id):
-    records, relations, manifest = collect()
+def _build(mode, dry_run, rebuild, dense, started, build_id, corpus=None, expected=None):
+    records, relations, manifest = corpus if corpus is not None else collect()
     if mode == "hybrid" and dense is None:
         from app.rag.retrieval.dense import DenseIndex
 
@@ -233,6 +275,8 @@ def _build(mode, dry_run, rebuild, dense, started, build_id):
             manifest,
         ]
     )
+    if expected is not None and identifier != expected:
+        raise ValueError("starter_snapshot_mismatch")
     if rebuild:  # New physical collection even for a damaged existing index.
         identifier = digest([identifier, uuid4().hex])
     counts = {

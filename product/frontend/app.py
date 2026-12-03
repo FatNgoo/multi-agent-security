@@ -14,6 +14,7 @@ import streamlit as st
 import import_ui
 import overview_ui
 from records_ui import record_table
+from time_ui import bounds_inputs, range_filter
 
 API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000").rstrip("/")
 SOURCES = list(overview_ui.SOURCE_NAMES)
@@ -23,13 +24,13 @@ LEVELS = dict(zip(SEVERITIES, ["Nghiêm trọng", "Cao", "Trung bình", "Thấp"
 STATUS = {"new": "Mới", "acknowledged": "Đã tiếp nhận", "investigating": "Đang xử lý", "closed": "Đã đóng",
           "queued": "Đang chờ", "running": "Đang điều tra", "completed": "Hoàn thành", "failed": "Thất bại",
           "cancelled": "Đã hủy", "cancel_requested": "Đang hủy", "pending": "Chưa thực hiện", "in_progress": "Đang thực hiện", "skipped": "Bỏ qua"}
-STATUS.update({"unavailable": "Chưa hoàn tất", "llm_budget_exhausted": "Hết ngân sách AI",
+STATUS.update({"timed_out": "Hết thời gian", "unavailable": "Chưa hoàn tất", "llm_budget_exhausted": "Hết ngân sách AI",
                "iteration_limit": "Chưa đủ lượt xử lý", "insufficient_evidence": "Chưa đủ bằng chứng"})
 CONFIDENCE = {"high": "Cao", "medium": "Trung bình", "low": "Thấp"}
 PHASES = {"verify": "Xác minh", "preserve": "Bảo toàn bằng chứng", "contain": "Cô lập", "remediate": "Khắc phục", "recover": "Khôi phục", "monitor": "Giám sát"}
 NAV_GROUPS = {
     "Giám sát": [("Tổng quan", "space_dashboard"), ("Cảnh báo", "inbox"), ("Thống kê", "monitoring")],
-    "Điều tra": [("Phân tích", "troubleshoot"), ("Lịch sử phân tích", "history")],
+    "Điều tra": [("Phân tích", "troubleshoot")],
     "Dữ liệu": [("Nhập log", "upload_file"), ("Kho log", "folder_open")],
     "Tra cứu": [("MITRE ATT&CK", "account_tree"), ("Kho tri thức", "menu_book")],
 }
@@ -121,9 +122,13 @@ def kpis(items):
 
 def navigate(page):
     st.session_state.nav = page
+    if page == "Phân tích":
+        open_job(None)
+        st.session_state.analysis_view = "list"
 
 
 def open_alerts():
+    st.session_state.alerts_period = "Toàn bộ"
     st.session_state.alert_status = "new"
     st.session_state.alerts_page = 0
     st.session_state.pop("alert_levels", None)
@@ -131,8 +136,11 @@ def open_alerts():
 
 
 def new_investigation():
-    open_job(None)
     navigate("Phân tích")
+    st.session_state.analysis_view = "create"
+    for key in list(st.session_state):
+        if key.startswith(("scope_", "analysis_bounds_")) or key == "pending_selection":
+            del st.session_state[key]
 
 
 def open_job(identifier, navigate_to=None):
@@ -141,8 +149,10 @@ def open_job(identifier, navigate_to=None):
     st.session_state.last_result = None
     st.session_state.terminal_job = None
     st.session_state.result_rendered = None
+    if identifier:
+        st.session_state.analysis_view = "detail"
     if navigate_to:
-        navigate(navigate_to)
+        st.session_state.nav = navigate_to
 
 
 def refresh_result(identifier):
@@ -168,13 +178,13 @@ def pagination(key, has_more):
     if left.button("← Trước", key=f"{key}_prev", disabled=page_number == 0, width="stretch"):
         st.session_state[key] = page_number - 1
         st.rerun()
-    middle.caption(f"Trang {page_number + 1} · Bộ lọc áp dụng cho trang hiện tại")
+    middle.caption(f"Trang {page_number + 1}")
     if right.button("Sau →", key=f"{key}_next", disabled=not has_more, width="stretch"):
         st.session_state[key] = page_number + 1
         st.rerun()
 
 
-@st.fragment(run_every="2s")
+@st.fragment(run_every=None if st.session_state.get("terminal_job") else "2s")
 def job_panel():
     identifier = st.session_state.get("active_job")
     if not identifier:
@@ -183,6 +193,21 @@ def job_panel():
     job = cached if cached and cached["investigation_id"] == identifier else api("GET", f"/api/v1/investigations/{identifier}")
     if not job:
         return
+    st.subheader(job["name"])
+    st.caption(f'{job["case_code"]} · Tạo lúc {stamp(job.get("created_at"))} · {STATUS.get(job["status"], job["status"])}')
+    with st.popover("Quản lý cuộc điều tra", icon=":material/edit:"):
+        with st.form(f"rename_{identifier}"):
+            name = st.text_input("Tên cuộc điều tra", value=job["name"], max_chars=160)
+            if st.form_submit_button("Lưu tên"):
+                if not name.strip():
+                    st.warning("Nhập tên để lưu thay đổi.")
+                elif api("PATCH", f"/api/v1/investigations/{identifier}", json={"name": name.strip()}):
+                    open_job(identifier)
+                    st.session_state.pop(f"markdown_{identifier}", None)
+                    st.rerun()
+        if st.button("Phân tích lại với phạm vi này", key=f"repeat_{identifier}"):
+            repeat_job(job)
+            st.rerun()
     previous = st.session_state.get("job_status")
     state = job["status"]
     st.session_state.job_status = state
@@ -363,6 +388,11 @@ def evidence_view(result):
     sources = right.multiselect("Nguồn log", sorted({e["source"] for e in result.get("evidence", [])}),
                                 format_func=SOURCE_NAMES.get, key="evidence_sources", placeholder="Tất cả nguồn")
     events = [e for e in result.get("evidence", []) if (not sources or e["source"] in sources) and search.casefold() in json.dumps(e, ensure_ascii=False).casefold()]
+    with st.popover("Lọc thời gian bảng bằng chứng", icon=":material/tune:"):
+        if st.checkbox("Giới hạn thời gian sự kiện", key=f'evidence_range_{result["investigation_id"]}'):
+            window = bounds_inputs(f'evidence_{result["investigation_id"]}', parsed(result["scope"]["start_time"]),
+                                   parsed(result["scope"]["end_time"]))
+            events = [e for e in events if window[0] <= parsed(e["timestamp"]) <= window[1]] if window else []
     coverage = result.get("coverage", {})
     st.caption(f"Hiển thị {len(events)} / {len(result.get('evidence', []))} bằng chứng trả về · {coverage.get('matching_records', 0):,} bản ghi khớp phạm vi")
     st.caption("Chọn dòng để đọc trường chuẩn hóa và log gốc.")
@@ -441,10 +471,10 @@ def reports_view(result):
             st.session_state[key] = report
     with st.container(horizontal=True):
         if key in st.session_state:
-            st.download_button("Tải báo cáo Markdown", st.session_state[key], f"investigation-{identifier[:8]}.md",
+            st.download_button("Tải báo cáo Markdown", st.session_state[key], f"{result.get('case_code') or identifier}.md",
                                mime="text/markdown", icon=":material/download:", type="primary")
         st.download_button("Tải dữ liệu JSON", json.dumps(result, ensure_ascii=False, indent=2),
-                           f"investigation-{identifier[:8]}.json", mime="application/json", icon=":material/download:")
+                           f"{result.get('case_code') or identifier}.json", mime="application/json", icon=":material/download:")
     knowledge_ui.report_view(result)
     with st.expander("Nhật ký đánh giá và xử lý"):
         if st.checkbox("Tải nhật ký thay đổi", key=f"audit_{identifier}"):
@@ -501,33 +531,118 @@ def results_view(result):
 
 
 def job_rows(jobs):
-    rows = []
-    for job in jobs:
-        scope = job.get("scope") or {}
-        count = len(scope.get("dataset_ids") or [])
-        name = job.get("filename") or scope.get("host") or scope.get("ip") or "Phạm vi đã lưu"
-        if count > 1:
-            name += f" (+{count - 1} tệp)"
-        rows.append({"Tệp phân tích": name, "Trạng thái": STATUS.get(job["status"], job["status"]),
-                     "Chế độ": {"deepseek": "DeepSeek", "gemini": "Gemini", "offline": "Offline"}.get(scope.get("mode"), "Mặc định"),
-                     "Mức ưu tiên": LEVELS.get(job.get("severity"), "—"),
-                     "Tạo lúc (UTC)": stamp(job.get("created_at"), True), "Mã điều tra": job["investigation_id"][:8]})
-    return rows
+    return [{"Mã điều tra": job["case_code"], "Tên cuộc điều tra": job["name"],
+             "Tệp chính": job.get("filename") or "—", "Trạng thái": STATUS.get(job["status"], job["status"]),
+             "Mức ưu tiên": LEVELS.get(job.get("severity"), "—"), "Tạo lúc (UTC)": stamp(job["created_at"])}
+            for job in jobs]
+
+
+def dashboard_cards(cards):
+    for col, (label, count, note, tone, icon) in zip(st.columns(len(cards)), cards):
+        col.markdown(f'<div class="monitor-card {tone}"><span class="card-icon" aria-hidden="true">{icon}</span>'
+                     f'<span>{esc(label)}</span><strong>{esc(count)}</strong><small>{esc(note)}</small></div>',
+                     unsafe_allow_html=True)
+
+
+def count_bars(counts, labels, colors):
+    largest = max(counts.values(), default=0)
+    for key, count in counts.items():
+        color = colors.get(key, "#6763a9")
+        st.markdown(f'<div class="rank-label"><span>{esc(labels.get(key, key))}</span><b>{count:,}</b></div>'
+                    f'<div class="rank-track"><i style="width:{100 * count / max(largest, 1):.1f}%;background:{color}"></i></div>',
+                    unsafe_allow_html=True)
+
+
+def open_metric_records(page, window):
+    key = "cases" if page == "Phân tích" else "alerts"
+    st.session_state[f"{key}_period"] = "Tùy chọn" if window else "Toàn bộ"
+    for side, field in (("from", "start_time"), ("to", "end_time")):
+        if field in window:
+            value = parsed(window[field])
+            st.session_state[f"{key}_{side}_day"] = value.date()
+            st.session_state[f"{key}_{side}_time"] = value.time().isoformat()
+    if key == "alerts":
+        st.session_state.alert_status = "all"
+        st.session_state.alert_levels = []
+        st.session_state.alerts_page = 0
+    else:
+        st.session_state.history_page = 0
+    navigate(page)
 
 
 def metrics_view():
-    metrics = api("GET", "/api/v1/metrics")
-    if metrics:
-        kpis([("Tệp log", metrics["datasets"], f"{metrics['events']:,} bản ghi", ""),
-              ("Cảnh báo mới", metrics["alerts"].get("new", 0), "Chờ tiếp nhận", ""),
-              ("Đang phân tích", sum(metrics["investigations"].get(s, 0) for s in ("running", "queued")), "Gồm lượt đang chờ", "")])
-        a, b = st.columns(2)
-        a.metric("Tạo cảnh báo · p95", ms(metrics["detection_to_alert"].get("p95_ms")))
-        b.metric("Thời gian phân tích · p95", ms(metrics["runtime"].get("p95_ms")))
-        with st.expander("Lượt điều tra theo trạng thái"):
-            for state, count in metrics["investigations"].items():
-                st.markdown(f'<div class="source-row"><span>{esc(STATUS.get(state, state))}</span><b>{count:,}</b></div>',
-                            unsafe_allow_html=True)
+    window = range_filter("metrics", "Kỳ thống kê theo thời điểm tạo")
+    if window is None:
+        return
+    metrics = api("GET", "/api/v1/metrics", params=window)
+    if metrics is None:
+        return
+    jobs, alerts = metrics["investigations"], metrics["alerts"]
+    total = sum(jobs.values())
+    done = jobs.get("completed", 0)
+    backlog = sum(alerts.values()) - alerts.get("closed", 0)
+    dashboard_cards([
+        ("Lượt phân tích", total, f'{sum(jobs.get(s, 0) for s in ("queued", "running"))} đang chờ hoặc chạy', "violet", "◎"),
+        ("Hoàn thành", f"{done / total:.0%}" if total else "—", f"{done} trên {total} lượt", "teal", "✓"),
+        ("Cảnh báo còn mở", backlog, f'{alerts.get("new", 0)} chờ tiếp nhận', "amber", "◷"),
+        ("Bản ghi đã nhập", f'{metrics["events"]:,}', f'{metrics["datasets"]:,} tệp trong kỳ', "blue", "▤")])
+    with st.container(border=True):
+        section("Số lượt phân tích và cảnh báo theo ngày", "Ngày tạo theo UTC")
+        series = {"Lượt phân tích": metrics["daily_investigations"], "Cảnh báo": metrics["daily_alerts"]}
+        days = sorted(set().union(*(data.keys() for data in series.values())))
+        if days:
+            rows = [{"Ngày": day, "Loại": label, "Số lượng": data.get(day, 0)}
+                    for day in days for label, data in series.items()]
+            chart = alt.Chart(pd.DataFrame(rows)).mark_bar().encode(
+                x=alt.X("Ngày:O", axis=alt.Axis(labelOverlap=True)), y=alt.Y("Số lượng:Q", stack=None),
+                xOffset="Loại:N", color=alt.Color("Loại:N", scale=alt.Scale(domain=list(series), range=["#6555ad", "#c36b23"])),
+                tooltip=["Ngày", "Loại", "Số lượng"]).properties(height=235)
+            st.altair_chart(chart_style(chart), width="stretch")
+        else:
+            st.caption("Chưa có lượt phân tích hoặc cảnh báo trong kỳ.")
+    left, right = st.columns(2)
+    with left, st.container(border=True):
+        section("Trạng thái các lượt phân tích")
+        count_bars(jobs, STATUS, {"completed": "#228573", "failed": "#b74a5b", "running": "#497aca"})
+        if jobs:
+            st.button("Xem các lượt phân tích trong kỳ", icon=":material/arrow_forward:",
+                      on_click=open_metric_records, args=("Phân tích", window))
+        else:
+            st.caption("Chưa có lượt phân tích trong kỳ.")
+    with right, st.container(border=True):
+        section("Cảnh báo theo mức nguy hiểm")
+        count_bars({s: metrics["severity"][s] for s in SEVERITIES if s in metrics["severity"]}, LEVELS,
+                   {"critical": "#b53457", "high": "#cd6225", "medium": "#ac821a", "low": "#307a93"})
+        if alerts:
+            st.button("Xem các cảnh báo trong kỳ", icon=":material/arrow_forward:",
+                      on_click=open_metric_records, args=("Cảnh báo", window))
+        else:
+            st.caption("Chưa có cảnh báo trong kỳ.")
+    with st.container(border=True):
+        section("Thời gian xử lý", "Mẫu gồm tối đa 1.000 lượt hoàn thành gần nhất được tạo trong kỳ. P95 là mức mà 95% mẫu có thời gian bằng hoặc thấp hơn.")
+        rows = [{"Chỉ số": label, "Số mẫu": metrics[key]["samples"], "Trung vị": ms(metrics[key]["p50_ms"]),
+                 "P95": ms(metrics[key]["p95_ms"])}
+                for label, key in (("Chạy phân tích", "runtime"), ("Từ phát hiện đến tạo cảnh báo", "detection_to_alert"))]
+        st.dataframe(rows, hide_index=True, width="stretch")
+
+
+def repeat_job(job):
+    new_investigation()
+    scope = job["scope"]
+    ids = scope.get("dataset_ids") or [scope["dataset_id"]]
+    st.session_state.pending_selection = ids
+    st.session_state.scope_signature = tuple(ids)
+    st.session_state.scope_name = f"{job['name'][:145]} · Lần mới"
+    for key, field in (("scope_host", "host"), ("scope_ip", "ip"), ("scope_mode", "mode"),
+                       ("scope_strategy", "strategy"), ("scope_criticality", "asset_criticality")):
+        if scope.get(field):
+            st.session_state[key] = scope[field]
+    st.session_state.scope_extra_mappings = json.dumps(scope.get("host_mappings", []), ensure_ascii=False)
+    st.session_state.scope_benign = ", ".join(scope.get("benign_destinations", []))
+    for side, field in (("from", "start_time"), ("to", "end_time")):
+        value = parsed(scope[field])
+        st.session_state[f"analysis_bounds_{side}_day"] = value.date()
+        st.session_state[f"analysis_bounds_{side}_time"] = value.time().isoformat()
 
 
 def analyze_import(ids):
@@ -536,15 +651,20 @@ def analyze_import(ids):
 
 
 def datasets_page():
-    items = api("GET", "/api/v1/datasets", params={"limit": 101, "offset": st.session_state.get("datasets_page", 0) * 100})
+    left, middle, right = st.columns([1.5, 1, 1])
+    query = left.text_input("Tìm tệp", placeholder="Tên tệp, máy hoặc IP", max_chars=255)
+    source = middle.selectbox("Nguồn log", ["all"] + SOURCES, format_func=lambda s: SOURCE_NAMES.get(s, "Tất cả nguồn"))
+    window = range_filter("files", "Thời gian nhập tệp", control=right)
+    if window is None:
+        return
+    reset_paging("datasets_page", (query, source, filter_signature("files", window)))
+    params = {**window, "q": query, "limit": 101, "offset": st.session_state.get("datasets_page", 0) * 100}
+    if source != "all":
+        params["source"] = source
+    items = api("GET", "/api/v1/datasets", params=params)
     if items is None:
         return
-    left, right = st.columns([2, 1])
-    query = left.text_input("Tìm tệp", placeholder="Tên tệp, máy hoặc IP")
-    source_filter = right.selectbox("Nguồn log", ["all"] + SOURCES, format_func=lambda s: SOURCE_NAMES.get(s, "Tất cả nguồn"))
-    datasets = [d for d in items[:100] if (source_filter == "all" or d["source"] == source_filter or
-                source_filter in d.get("metadata", {}).get("source_counts", {})) and
-                query.casefold() in json.dumps(d, ensure_ascii=False).casefold()]
+    datasets = items[:100]
     if datasets:
         rows = [{"Tên tệp": d["filename"], "Nguồn": SOURCE_NAMES.get(d["source"], d["source"]),
                  "Bản ghi": d["total_records"], "Nhập lúc (UTC)": stamp(d.get("created_at"), True)} for d in datasets]
@@ -568,9 +688,8 @@ def scope_defaults(datasets):
     now = datetime.now(timezone.utc)
     starts = [parsed(d["metadata"]["start_time"]) for d in datasets if d.get("metadata", {}).get("start_time")]
     ends = [parsed(d["metadata"]["end_time"]) for d in datasets if d.get("metadata", {}).get("end_time")]
-    start = min(starts, default=now - timedelta(hours=1)).replace(second=0, microsecond=0)
+    start = min(starts, default=now - timedelta(hours=1))
     end = max(ends, default=now)
-    end = end.replace(second=0, microsecond=0) + (timedelta(minutes=1) if end.second or end.microsecond else timedelta())
     return start, end
 
 
@@ -578,7 +697,12 @@ SOURCE_COLORS = overview_ui.SOURCE_COLORS
 
 
 def investigation_page():
-    if st.session_state.get("active_job"):
+    view = st.session_state.get("analysis_view", "list")
+    if view == "list":
+        history_page()
+        return
+    st.button("Danh sách điều tra", icon=":material/arrow_back:", on_click=navigate, args=("Phân tích",))
+    if view == "detail":
         job_panel()
         results_view(st.session_state.get("last_result"))
         return
@@ -609,18 +733,25 @@ def scope_form(datasets):
         if len(st.session_state.scope_datasets) < len(pending):
             st.warning("Một số tệp đã chọn không còn trong kho log.")
     selected = st.multiselect("Tệp log cần phân tích", list(lookup),
-                              format_func=lambda i: f"{lookup[i]['filename']} · {i[:8]}",
+                              format_func=lambda i: f"{lookup[i]['filename']} · {stamp(lookup[i].get('created_at'))}",
                               max_selections=20, key="scope_datasets", placeholder="Chọn tệp từ kho log")
     chosen = [lookup[i] for i in selected]
     if chosen:
         st.caption(f"{len(chosen)} tệp · {sum(d['total_records'] for d in chosen):,} bản ghi trước khi lọc phạm vi")
-    signature = tuple(sorted(selected))
-    if st.session_state.get("scope_signature") != signature or "start_date" not in st.session_state:
-        start, end = scope_defaults(chosen or datasets)
-        for key, value in {"start_date": start.date(), "start_clock": start.time().replace(tzinfo=None), "end_date": end.date(), "end_clock": end.time().replace(tzinfo=None)}.items():
-            st.session_state[key] = value
+    signature = tuple(selected)
+    start, end = scope_defaults(chosen or datasets)
+    if st.session_state.get("scope_signature") != signature:
+        for key in list(st.session_state):
+            if key.startswith("analysis_bounds_"):
+                del st.session_state[key]
         st.session_state.scope_signature = signature
+    subject = chosen[0]["filename"] if chosen else "Phân tích log"
+    suggestion = f"{subject[:140]} · {start:%Y-%m-%d}"
     with st.form("investigation", border=False):
+        name = st.text_input("Tên cuộc điều tra", key="scope_name", max_chars=160, placeholder=suggestion,
+                             help="Để trống để dùng tên gợi ý theo host, IP hoặc tệp chính và ngày bắt đầu.")
+        with st.expander("Khoảng thời gian sự kiện (UTC)", expanded=True):
+            window = bounds_inputs("analysis_bounds", start, end)
         mode = st.radio("Chế độ phân tích", ["offline", "gemini", "deepseek"],
                         format_func=lambda m: {"offline": "Offline", "gemini": "Gemini", "deepseek": "DeepSeek"}[m],
                         key="scope_mode", horizontal=True, help="Offline dùng luật và thống kê. Gemini và DeepSeek gửi dữ liệu liên quan đến nhà cung cấp AI đã chọn.")
@@ -629,24 +760,17 @@ def scope_form(datasets):
             host = a.text_input("Host", placeholder="WIN-LAB-01", key="scope_host", max_chars=128)
             ip = b.text_input("IP của host", placeholder="192.0.2.10", key="scope_ip")
             mapping = st.checkbox("Xác nhận host và IP này thuộc cùng thiết bị trong thời gian đã chọn", value=False, key="scope_mapping", help="Ánh xạ đã xác minh giúp đối chiếu Sysmon với log mạng Zeek. Chỉ chọn khi bạn biết quan hệ host–IP này.")
-            a, b, c, d = st.columns(4)
-            start_date = a.date_input("Ngày bắt đầu · UTC", key="start_date")
-            start_time = b.time_input("Giờ bắt đầu · UTC", key="start_clock", step=60)
-            end_date = c.date_input("Ngày kết thúc · UTC", key="end_date")
-            end_time = d.time_input("Giờ kết thúc · UTC", key="end_clock", step=60)
             strategy = st.selectbox("Chiến lược", ["multi_agent", "single_agent", "heuristic"], format_func=lambda m: {"multi_agent": "Multi-agent · Chuyên trách phối hợp", "single_agent": "Single-agent · Một agent", "heuristic": "Heuristic · Chỉ luật & thống kê"}[m], key="scope_strategy")
             criticality = st.selectbox("Mức quan trọng của tài sản", ["medium", "low", "high"], format_func=CONFIDENCE.get, key="scope_criticality")
             benign = st.text_input("IP đích đã biết hợp lệ", placeholder="Phân cách bằng dấu phẩy, ví dụ 192.0.2.20, 192.0.2.21", key="scope_benign")
-            mappings = st.text_area("Ánh xạ host–IP bổ sung · JSON", value="[]", key="scope_extra_mappings", help="Danh sách đối tượng có host, ip, start_time, end_time (ISO 8601 có timezone). Dùng khi có nhiều thiết bị hoặc IP thay đổi theo thời gian.")
+            st.session_state.setdefault("scope_extra_mappings", "[]")
+            mappings = st.text_area("Ánh xạ host–IP bổ sung · JSON", key="scope_extra_mappings", help="Danh sách đối tượng có host, ip, start_time, end_time (ISO 8601 có timezone). Dùng khi có nhiều thiết bị hoặc IP thay đổi theo thời gian.")
         submitted = st.form_submit_button("Phân tích log", type="primary", disabled=not selected)
     if submitted:
         try:
-            start = datetime.combine(start_date, start_time, tzinfo=timezone.utc)
-            end = datetime.combine(end_date, end_time, tzinfo=timezone.utc)
-            if not selected:
-                raise ValueError("Chọn ít nhất một dataset để điều tra.")
-            if start > end:
-                raise ValueError("Thời gian bắt đầu phải trước hoặc bằng thời gian kết thúc.")
+            if window is None or not selected:
+                return
+            start, end = window
             if ip.strip():
                 ipaddress.ip_address(ip.strip())
             extra = json.loads(mappings)
@@ -657,7 +781,7 @@ def scope_form(datasets):
                     raise ValueError("Cần cả host và IP để xác nhận ánh xạ thiết bị.")
                 extra.append({"host": host.strip(), "ip": ip.strip(), "start_time": start.isoformat(), "end_time": end.isoformat()})
             benign_ips = [str(ipaddress.ip_address(s.strip())) for s in benign.split(",") if s.strip()]
-            payload = {"dataset_ids": selected, "host": host.strip() or None, "ip": ip.strip() or None, "start_time": start.isoformat(), "end_time": end.isoformat(), "mode": mode, "strategy": strategy, "asset_criticality": criticality, "host_mappings": extra, "benign_destinations": benign_ips}
+            payload = {"name": name.strip() or None, "dataset_ids": selected, "host": host.strip() or None, "ip": ip.strip() or None, "start_time": start.isoformat(), "end_time": end.isoformat(), "mode": mode, "strategy": strategy, "asset_criticality": criticality, "host_mappings": extra, "benign_destinations": benign_ips}
             job = api("POST", "/api/v1/investigations", json=payload)
             if job:
                 open_job(job["investigation_id"])
@@ -668,35 +792,45 @@ def scope_form(datasets):
 
 def alerts_page():
     statuses = ["new", "acknowledged", "investigating", "closed"]
-    state = st.segmented_control("Trạng thái cảnh báo", ["all", *statuses], default="all", required=True,
+    a, b = st.columns(2)
+    with a:
+        window = range_filter("alerts", "Thời gian tạo cảnh báo")
+    with b:
+        levels = st.multiselect("Mức nguy hiểm", SEVERITIES, format_func=LEVELS.get, key="alert_levels",
+                                placeholder="Tất cả mức nguy hiểm")
+    if window is None:
+        return
+    params = {**window, "level": levels}
+    counts = api("GET", "/api/v1/alerts/summary", params=params)
+    if counts is not None:
+        dashboard_cards([(STATUS[state], counts.get(state, 0), hint, tone, icon)
+                         for state, hint, tone, icon in [
+                             ("new", "Chờ tiếp nhận", "rose", "!"), ("acknowledged", "Đã ghi nhận", "blue", "◉"),
+                             ("investigating", "Đang xác minh", "amber", "◷"), ("closed", "Hoàn tất xử lý", "teal", "✓")]])
+    st.session_state.setdefault("alert_status", "all")
+    state = st.segmented_control("Hàng đợi cảnh báo", ["all", *statuses], required=True,
                                  key="alert_status", format_func=lambda s: STATUS.get(s, "Tất cả"))
-    with st.popover("Lọc mức nguy hiểm", icon=":material/filter_list:"):
-        levels = st.multiselect("Mức nguy hiểm", SEVERITIES, format_func=LEVELS.get, key="alert_levels")
-    if levels:
-        st.caption("Đang lọc · " + ", ".join(LEVELS[level] for level in levels))
-    if st.session_state.get("previous_alert_filter") != state:
-        st.session_state.alerts_page = 0
-        st.session_state.previous_alert_filter = state
-    params = {"limit": 101, "offset": st.session_state.get("alerts_page", 0) * 100}
+    reset_paging("alerts_page", (state, tuple(levels), filter_signature("alerts", window)))
     if state != "all":
         params["status"] = state
-    items = api("GET", "/api/v1/alerts", params=params)
+    items = api("GET", "/api/v1/alerts", params={**params, "limit": 21, "offset": st.session_state.get("alerts_page", 0) * 20})
     if items is None:
         return
-    alerts = [item for item in items[:100] if not levels or item["severity"] in levels]
+    alerts = items[:20]
     if alerts:
         inbox, detail = st.columns([1, 1.45], gap="medium")
         with inbox, st.container(border=True, key="inbox_list"):
+            section("Danh sách cảnh báo")
             by_id = {a["alert_id"]: a for a in alerts}
             def label(identifier):
                 a = by_id[identifier]
-                return (f'**{LEVELS[a["severity"]]}** · Điều tra {a["investigation_id"][:8]}  '
-                        f'\n{STATUS[a["status"]]} · {stamp(a.get("alert_created_at"), True)} UTC')
+                return (f'{a["case_code"]} · {a["name"]}  '
+                        f'\n{LEVELS[a["severity"]]} · {STATUS[a["status"]]} · {stamp(a.get("alert_created_at"), True)} UTC')
             selected = st.radio("Danh sách cảnh báo", list(by_id), format_func=label,
                                 key="inbox_selection", label_visibility="collapsed")
         item = by_id[selected]
         with detail, st.container(border=True, key="alert_inspector"):
-            st.markdown(f'<div class="result-heading"><h2>Điều tra {esc(item["investigation_id"][:8])}</h2>'
+            st.markdown(f'<div class="alert-heading {esc(item["severity"])}"><small>{esc(item["case_code"])}</small><h2>{esc(item["name"])}</h2>'
                         f'{badge(item["severity"])}</div>', unsafe_allow_html=True)
             st.caption(f'{STATUS[item["status"]]} · Độ tin cậy {CONFIDENCE.get(item["confidence"], item["confidence"])}')
             st.button("Mở kết quả điều tra", on_click=open_job, args=(item["investigation_id"], "Phân tích"))
@@ -718,28 +852,52 @@ def alerts_page():
                     st.caption("Chưa có thay đổi trạng thái.")
     else:
         st.info("Không có cảnh báo phù hợp.")
-    pagination("alerts_page", len(items) > 100)
+    pagination("alerts_page", len(items) > 20)
+
+
+def filter_signature(key, window):
+    period = st.session_state[f"{key}_period"]
+    return period, tuple(window.values()) if period == "Tùy chọn" else ()
+
+
+def reset_paging(key, signature):
+    if st.session_state.get(f"{key}_filters") != signature:
+        st.session_state[key] = 0
+        st.session_state[f"{key}_filters"] = signature
 
 
 def history_page():
-    items = api("GET", "/api/v1/investigations", params={"limit": 51, "offset": st.session_state.get("history_page", 0) * 50}) or []
-    if not items and not st.session_state.get("history_page"):
-        st.info("Chưa có lượt phân tích nào.")
+    with st.container(border=True, key="case_filters"):
+        a, b, c = st.columns([1.6, 1, 1])
+        query = a.text_input("Tìm cuộc điều tra", placeholder="Tên, mã DT, tệp chính, host hoặc IP", max_chars=255)
+        state = b.selectbox("Trạng thái điều tra", ["all", "queued", "running", "completed", "failed", "timed_out", "cancelled"],
+                            format_func=lambda s: STATUS.get(s, "Tất cả trạng thái"))
+        window = range_filter("cases", "Thời gian tạo điều tra", control=c)
+    if window is None:
         return
-    a, b = st.columns([2, 1])
-    query = a.text_input("Tìm cuộc điều tra", placeholder="Tên tệp, host, IP hoặc mã điều tra…")
-    state = b.selectbox("Trạng thái điều tra", ["all", "completed", "running", "queued", "failed", "cancelled"], format_func=lambda s: "Tất cả trạng thái" if s == "all" else STATUS[s])
-    jobs = [j for j in items[:50] if (state == "all" or j["status"] == state) and query.casefold() in json.dumps(j, ensure_ascii=False).casefold()]
-    if jobs:
-        st.caption("Chọn một dòng để mở kết quả điều tra.")
-        chosen = record_table(jobs, job_rows(jobs), id_field="investigation_id", key="history_table",
-                              columns=["Tệp phân tích", "Trạng thái", "Mức ưu tiên", "Tạo lúc (UTC)"])
-        if chosen:
-            st.caption(f'{chosen["investigation_id"]} · {job_rows([chosen])[0]["Chế độ"]}')
-            st.button("Mở cuộc điều tra", on_click=open_job, args=(chosen["investigation_id"], "Phân tích"), type="primary")
-    else:
-        st.caption("Không có lượt phân tích phù hợp.")
-    pagination("history_page", len(items) > 50)
+    reset_paging("history_page", (query, state, filter_signature("cases", window)))
+    params = {**window, "limit": 11, "offset": st.session_state.get("history_page", 0) * 10, "q": query}
+    if state != "all":
+        params["status"] = state
+    items = api("GET", "/api/v1/investigations", params=params)
+    if items is None:
+        return
+    with st.container(border=True, key="case_list"):
+        section("Danh sách điều tra", "Sắp xếp theo thời điểm tạo, mới nhất ở trên.")
+        if not items:
+            empty("Chưa có cuộc điều tra phù hợp", "Thử đổi bộ lọc hoặc chọn Phân tích mới.")
+        for job, row in zip(items[:10], job_rows(items[:10])):
+            with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center",
+                              key=f'case_row_{job["investigation_id"]}'):
+                st.markdown(f'<div class="case-entry"><span class="case-code">{esc(row["Mã điều tra"])}</span>'
+                            f'<strong>{esc(row["Tên cuộc điều tra"])}</strong>'
+                            f'<span>{esc(row["Tệp chính"])} · {esc(row["Tạo lúc (UTC)"])}</span></div>', unsafe_allow_html=True)
+                with st.container(horizontal=True, width="content", vertical_alignment="center"):
+                    st.markdown(f'{badge(job.get("severity")) if job.get("severity") else ""} {esc(row["Trạng thái"])}',
+                                unsafe_allow_html=True)
+                    st.button("Mở", key=f'case_{job["investigation_id"]}', on_click=open_job,
+                              args=(job["investigation_id"], "Phân tích"))
+    pagination("history_page", len(items) > 10)
 
 
 def knowledge_page():
@@ -781,19 +939,15 @@ if page == "Tổng quan":
 elif page == "Nhập log":
     import_ui.render(api, analyze_import, navigate)
 elif page == "Phân tích":
-    if st.session_state.get("active_job"):
-        with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
-            st.title("Kết quả điều tra" if st.session_state.get("last_result") else "Tiến trình phân tích", width="content")
-            st.button("Phân tích mới", on_click=new_investigation, key="header_new")
-    else:
-        st.title("Phân tích log")
+    view = st.session_state.get("analysis_view", "list")
+    with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+        st.title({"create": "Phân tích mới", "detail": "Hồ sơ điều tra"}.get(view, "Phân tích"), width="content")
+        if view != "create":
+            st.button("Phân tích mới", type="primary", icon=":material/add:", on_click=new_investigation)
     investigation_page()
 elif page == "Cảnh báo":
-    st.title("Hộp cảnh báo")
+    st.title("Bảng giám sát cảnh báo")
     alerts_page()
-elif page == "Lịch sử phân tích":
-    st.title("Lịch sử điều tra")
-    history_page()
 elif page == "Kho log":
     st.title("Kho log")
     datasets_page()

@@ -6,6 +6,7 @@ from pathlib import Path
 
 class Settings(BaseSettings):
     rag_enabled: bool = False
+    rag_seed_on_startup: bool = False
     rag_mode: Literal["legacy", "bm25", "dense", "hybrid", "hybrid_rerank"] = "hybrid"
     rag_prefetch_enabled: bool = True
     rag_legacy_tool_enabled: bool = True

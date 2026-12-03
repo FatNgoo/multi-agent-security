@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from records_ui import record_table
+from time_ui import range_filter
 
 
 SOURCE_NAMES = {"sysmon": "Sysmon · Endpoint", "zeek_conn": "Zeek · Kết nối",
@@ -111,15 +112,13 @@ def render(api, navigate, open_alerts, open_job, job_rows):
             with st.popover("Lọc", icon=":material/tune:"):
                 source = st.selectbox("Nguồn sự kiện", ["all", *SOURCE_NAMES],
                                       format_func=lambda s: SOURCE_NAMES.get(s, "Tất cả nguồn"))
-                periods = {24: "24 giờ cuối", 1: "1 giờ cuối", 168: "7 ngày cuối", 0: "Toàn bộ dữ liệu"}
-                hours = st.selectbox("Khoảng thời gian", list(periods), format_func=periods.get,
-                                     help="Tính từ sự kiện mới nhất của nguồn đã chọn.")
-        data = api("GET", "/api/v1/overview", params={"source": source, "hours": hours})
+                window = range_filter("overview", "Thời gian sự kiện", event_time=True)
+        data = api("GET", "/api/v1/overview", params={"source": source, **window}) if window is not None else None
         if data:
-            scope = f'{periods[hours]} · {SOURCE_NAMES.get(source, "Tất cả nguồn")}'
-            if data["end"]:
-                end = datetime.fromisoformat(data["end"])
-                scope += f" · Đến {end:%d/%m/%Y %H:%M} UTC"
+            scope = SOURCE_NAMES.get(source, "Tất cả nguồn")
+            if data["start"] and data["end"]:
+                start, end = (datetime.fromisoformat(data[k]) for k in ("start", "end"))
+                scope += f" · {start:%d/%m/%Y %H:%M:%S} – {end:%d/%m/%Y %H:%M:%S} UTC"
             st.markdown(f'<div class="chart-total"><b>{sum(data["sources"].values()):,}</b><span>bản ghi</span></div>'
                         f'<div class="chart-scope">{scope}</div>', unsafe_allow_html=True)
             if data["recent"]:
@@ -140,9 +139,9 @@ def render(api, navigate, open_alerts, open_job, job_rows):
     with queue_col:
         with st.container(key="alert_queue"):
             st.subheader("Chờ tiếp nhận")
-            metrics = api("GET", "/api/v1/metrics")
-            if metrics:
-                st.markdown(f'<div class="queue-total"><b>{metrics["alerts"].get("new", 0):,}</b> cảnh báo mới</div>',
+            metrics = api("GET", "/api/v1/alerts/summary")
+            if metrics is not None:
+                st.markdown(f'<div class="queue-total"><b>{metrics.get("new", 0):,}</b> cảnh báo mới</div>',
                             unsafe_allow_html=True)
             st.button("Mở hộp cảnh báo", icon=":material/inbox:", on_click=open_alerts, width="stretch")
         if data:
@@ -157,7 +156,7 @@ def render(api, navigate, open_alerts, open_job, job_rows):
     with st.container(border=True, key="recent_cases"):
         with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
             st.subheader("Điều tra gần đây", width="content")
-            st.button("Xem lịch sử", on_click=navigate, args=("Lịch sử phân tích",))
+            st.button("Xem danh sách", on_click=navigate, args=("Phân tích",))
         jobs = api("GET", "/api/v1/investigations", params={"limit": 4})
         if jobs:
             for job, row in zip(jobs, job_rows(jobs)):
@@ -165,14 +164,14 @@ def render(api, navigate, open_alerts, open_job, job_rows):
                 tone = severity if severity in dict(LEVELS) else "neutral"
                 with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center",
                                   key=f'case_row_{job["investigation_id"]}'):
-                    st.markdown(f'<div class="case-entry"><strong>{escape(row["Tệp phân tích"])}</strong>'
-                                f'<span>{escape(row["Trạng thái"])} · {escape(row["Tạo lúc (UTC)"])} UTC</span></div>',
+                    st.markdown(f'<div class="case-entry"><strong>{escape(row["Tên cuộc điều tra"])}</strong>'
+                                f'<span>{escape(row["Mã điều tra"])} · {escape(row["Trạng thái"])} · {escape(row["Tạo lúc (UTC)"])}</span></div>',
                                 unsafe_allow_html=True)
                     with st.container(horizontal=True, width="content", vertical_alignment="center"):
                         if severity:
                             st.markdown(f'<span class="badge {tone}">{escape(row["Mức ưu tiên"])}</span>',
                                         unsafe_allow_html=True)
-                        st.button("Mở", key=f'open_recent_{job["investigation_id"]}', help=f'Mở điều tra {job["investigation_id"][:8]}',
+                        st.button("Mở", key=f'open_recent_{job["investigation_id"]}', help=f'Mở điều tra {row["Mã điều tra"]}',
                                   on_click=open_job, args=(job["investigation_id"], "Phân tích"))
         elif jobs == []:
             st.caption("Chưa có lượt phân tích.")

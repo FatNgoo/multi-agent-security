@@ -33,9 +33,24 @@ def _compact(value):
     if isinstance(value, dict):
         if "evidence_id" in value:
             value = {key: value[key] for key in ("evidence_id", "dataset_id", "timestamp", "source", "host", "event_id", "description", "normalized") if key in value}
-        return {key: _compact(item) for key, item in list(value.items())[:30]
+        return {key: _compact(item[:3] if key == "evidence_ids" and isinstance(item, list) else item)
+                for key, item in list(value.items())[:30]
                 if key not in {"raw", "_raw_line", "event_data"}}
     return value[:300] if isinstance(value, str) else value
+
+
+def prompt_sample(items, limit):
+    """Fit complete records in the prompt; never truncate an ID or JSON object."""
+    sample = []
+    used = 0
+    for item in items[:25]:
+        compact = _compact(item)
+        size = len(json.dumps(compact, ensure_ascii=False).encode("utf-8")) + 2
+        if sample and used + size > limit:
+            break
+        sample.append(compact)
+        used += size
+    return sample
 
 
 def _references(value):
@@ -108,10 +123,9 @@ def interpret(role, tools, mode, context=None):
     try:
         events = tools.run(role, "query_events")
         scope_ids = {event["evidence_id"] for event in events}
-        payload = _compact(prioritized_events(events, context or {}, role))
-        while isinstance(payload, list) and len(json.dumps(payload)) > 16000 and len(payload) > 1:
-            payload = payload[:max(1, len(payload) // 2)]
-        displayed_context = _compact(context or {})
+        payload = prompt_sample(prioritized_events(events, context or {}, role), 4500)
+        displayed_context = {k: prompt_sample(v, 2400) if isinstance(v, list) else _compact(v)
+                             for k, v in (context or {}).items()}
         # Aggregates can contain hundreds of UUIDs. Give each statistic representative references.
         for stat in displayed_context.get("beacon_statistics", []):
             stat["evidence_ids"] = stat.get("evidence_ids", [])[:2]
@@ -138,7 +152,8 @@ def interpret(role, tools, mode, context=None):
                 if tools.llm_calls >= call_limit or sum(tools.tokens.values()) >= settings.max_llm_tokens:
                     return {"agent": role, "status": "llm_budget_exhausted", "assessment": None,
                             **diagnostics(ProviderBudgetError())}
-                final = (full_evidence or iteration == settings.max_agent_iterations - 1 or
+                # On a capped scope, querying again replays the same cached sample.
+                final = (full_evidence or tools.coverage.get("truncated") or iteration == settings.max_agent_iterations - 1 or
                          tools.llm_calls + 1 >= call_limit or needs_format_repair)
                 definitions = [d for d in TOOL_DEFS if d["function"]["name"] != "attack_lookup"
                                or not kb or kb.config.get("legacy_tool", True)]
@@ -182,17 +197,16 @@ def interpret(role, tools, mode, context=None):
                         continue
                     allowed = {"source"} if call.function.name == "query_events" else {"query"} if call.function.name == "attack_lookup" else set()
                     arguments = {key: value for key, value in arguments.items() if key in allowed}
-                    payload = _compact(tools.run(role, call.function.name, **arguments))
-                    while isinstance(payload, list) and len(json.dumps(payload)) > 16000:
-                        payload = payload[:max(1, len(payload) // 2)]
-                        if len(payload) == 1:
-                            break
+                    data = tools.run(role, call.function.name, **arguments)
+                    payload = prompt_sample(data, 4500) if isinstance(data, list) else _compact(data)
                     seen.update(scope_ids & _references(payload))
                     messages.append({"role": "tool", "tool_call_id": call.id,
                                      "content": json.dumps({"data": payload, "coverage": tools.coverage, "presentation_limit": 25}, ensure_ascii=False)})
         return {"agent": role, "status": "iteration_limit", "assessment": None}
     except (BudgetExceeded, Cancelled):
         raise
+    except ProviderBudgetError as exc:
+        return {"agent": role, "status": "llm_budget_exhausted", **diagnostics(exc), "assessment": None}
     except Exception as exc:
         logger.warning("provider_assessment_failed", extra={"agent": role, "error_type": type(exc).__name__,
                                                            "invalid_fields": diagnostics(exc).get("invalid_fields")})

@@ -1,5 +1,6 @@
 def markdown_report(result):
-    lines = ["# Investigation report", "", result["summary"], "",
+    title = " · ".join(x for x in (result.get("case_code"), result.get("name")) if x)
+    lines = ["# Investigation report", "", title, "", result["summary"], "",
              f"Investigation `{result['investigation_id']}`", "",
              f"Severity **{result['risk']['severity']}**", "",
              f"Mode `{result['mode']}` / strategy `{result['strategy']}`", "",

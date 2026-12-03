@@ -1,4 +1,5 @@
 """Shared bounded provider requests, JSON decoding and safe diagnostics."""
+import json
 import time
 
 from openai import APIConnectionError, APIStatusError, APITimeoutError
@@ -30,8 +31,28 @@ def available_calls(tools, role):
 
 def output_format(mode, schema):
     if mode == 'gemini':
-        return {'type': 'json_schema', 'json_schema': {'name': schema.__name__, 'schema': schema.model_json_schema()}}
+        spec = schema.model_json_schema()
+        # Nested bounded arrays multiply states in Gemini's constrained decoder.
+        # Pydantic still enforces every bound on the returned object.
+        def simplify(node):
+            if isinstance(node, dict):
+                for key in ('maxItems', 'minItems', 'maxLength', 'minLength'):
+                    node.pop(key, None)
+                for child in node.values():
+                    simplify(child)
+            elif isinstance(node, list):
+                for child in node:
+                    simplify(child)
+        simplify(spec)
+        return {'type': 'json_schema', 'json_schema': {'name': schema.__name__, 'schema': spec}}
     return {'type': 'json_object'}
+
+
+def token_allowance(tools, role):
+    remaining = settings.max_llm_tokens - sum(tools.tokens.values())
+    if role != 'response' and getattr(tools, 'reserved_llm_calls', 0):
+        remaining -= settings.max_llm_tokens // 3
+    return remaining
 
 
 def completion(client, budget, role, mode, **kwargs):
@@ -39,12 +60,21 @@ def completion(client, budget, role, mode, **kwargs):
     tools = budget
     for attempt in range(settings.llm_max_retries + 1):
         tools.checkpoint()
-        if available_calls(tools, role) <= 0 or sum(tools.tokens.values()) >= settings.max_llm_tokens:
-            raise ProviderBudgetError('Provider call/token budget exhausted')
+        if available_calls(tools, role) <= 0:
+            raise ProviderBudgetError(f'Đã dùng {tools.llm_calls}/{settings.max_llm_calls} lượt gọi AI, kể cả phần dành cho bước đề xuất.')
+        allowance = token_allowance(tools, role)
+        # Estimate the complete wire prompt, including tool replies and JSON schemas.
+        # Providers report exact usage only after the request finishes.
+        wire = {k: kwargs[k] for k in ('messages', 'tools', 'response_format') if k in kwargs}
+        estimated_input = 128 + len(json.dumps(wire, ensure_ascii=False).encode()) // 2
+        if allowance - estimated_input < 128:
+            raise ProviderBudgetError(f'Ngân sách token còn {max(0, allowance):,} cho bước này; đầu vào ước tính {estimated_input:,} token.')
+        if 'max_tokens' in kwargs:
+            kwargs['max_tokens'] = min(kwargs['max_tokens'], allowance - estimated_input)
         reserve = settings.llm_timeout_seconds + 2 if role != 'response' and getattr(tools, 'reserved_llm_calls', 0) else 0
         timeout = min(settings.llm_timeout_seconds, tools.remaining() - reserve - 1)
         if timeout <= 1:
-            raise ProviderBudgetError('Not enough time remains for this specialist and the response advisor')
+            raise ProviderBudgetError('Không còn đủ thời gian để hoàn thành bước AI trong thời hạn của cuộc điều tra.')
         tools.llm_calls += 1
         options = {'reasoning_effort': settings.gemini_reasoning_effort} if mode == 'gemini' else {}
         try:
@@ -111,7 +141,7 @@ def diagnostics(exc):
     elif isinstance(exc, APIConnectionError):
         code, message = 'connection', 'Không kết nối được dịch vụ AI; kiểm tra mạng, DNS hoặc proxy.'
     elif isinstance(exc, ProviderBudgetError):
-        code, message = 'budget_exhausted', 'Không còn đủ ngân sách gọi AI hoặc thời gian cho bước này.'
+        code, message = 'budget_exhausted', str(exc) or 'Đã chạm giới hạn AI dành cho bước này.'
     elif isinstance(exc, ProviderOutputError) and 'truncated' in str(exc):
         code, message = 'output_truncated', 'AI đã dùng hết giới hạn token trước khi trả lời đủ; tăng MAX_OUTPUT_TOKENS hoặc giảm phạm vi.'
     elif isinstance(exc, ProviderOutputError) and 'blocked' in str(exc):

@@ -1,8 +1,7 @@
 from datetime import datetime
-from typing import Any
-from typing import Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
-from pydantic import AwareDatetime, BaseModel, Field, IPvAnyAddress, model_validator, field_validator
+from pydantic import AwareDatetime, BaseModel, Field, IPvAnyAddress, StringConstraints, model_validator, field_validator
 
 
 class HostMapping(BaseModel):
@@ -18,7 +17,15 @@ class HostMapping(BaseModel):
         return self
 
 
+CaseName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+
+
+class CaseRename(BaseModel):
+    name: CaseName
+
+
 class InvestigationRequest(BaseModel):
+    name: CaseName | None = None
     host: str | None = Field(default=None, min_length=1, max_length=128)
     ip: IPvAnyAddress | None = None
     dataset_id: str | None = None
@@ -65,6 +72,8 @@ class Evidence(BaseModel):
 
 
 class InvestigationResponse(BaseModel):
+    name: str | None = None
+    case_code: str | None = None
     investigation_id: str
     status: str
     dataset_id: str

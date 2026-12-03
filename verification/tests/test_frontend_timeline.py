@@ -12,7 +12,7 @@ def test_timeline_renders_mixed_iso_precision_and_offsets(monkeypatch, reverse):
     def local_response(method, url, **kwargs):
         if url.endswith('/health'):
             body = {'status': 'healthy', 'database': 'sqlite', 'mode': 'offline', 'worker_enabled': False}
-        elif url.endswith('/api/v1/datasets?limit=1000'):
+        elif url.endswith('/api/v1/investigations'):
             body = []
         else:
             raise AssertionError(f'Unexpected HTTP request: {method} {url}')

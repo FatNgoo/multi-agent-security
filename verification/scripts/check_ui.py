@@ -40,24 +40,27 @@ def main():
     app.button(key="nav_upload_file").click().run()
     clean()
     app.button(key="nav_troubleshoot").click().run()
+    button("Phân tích mới").click().run()
     assert button("Phân tích log").disabled
-    for icon in ["history", "inbox", "folder_open", "monitoring", "account_tree"]:
+    for icon in ["inbox", "folder_open", "monitoring", "account_tree"]:
         app.button(key=f"nav_{icon}").click().run()
         clean()
     app.button(key="nav_troubleshoot").click().run()
+    button("Phân tích mới").click().run()
     app.multiselect(key="scope_datasets").set_value(result["dataset_ids"]).run()
     start = datetime.fromisoformat(result["scope"]["start_time"])
     end = datetime.fromisoformat(result["scope"]["end_time"])
+    app.text_input(key="scope_name").set_value("Ca trực kiểm thử")
     app.text_input(key="scope_host").set_value("WIN-LAB-01")
     app.text_input(key="scope_ip").set_value("192.0.2.10")
     app.checkbox(key="scope_mapping").set_value(True)
-    app.date_input(key="start_date").set_value(end.date() + timedelta(days=1))
-    app.date_input(key="end_date").set_value(end.date())
+    app.date_input(key="analysis_bounds_from_day").set_value(end.date() + timedelta(days=1))
+    app.date_input(key="analysis_bounds_to_day").set_value(end.date())
     button("Phân tích log").click().run()
     assert any("bắt đầu phải trước" in error.value for error in app.error)
-    app.date_input(key="start_date").set_value(start.date())
-    app.time_input(key="start_clock").set_value(start.time().replace(tzinfo=None))
-    app.time_input(key="end_clock").set_value(end.time().replace(tzinfo=None))
+    app.date_input(key="analysis_bounds_from_day").set_value(start.date())
+    app.text_input(key="analysis_bounds_from_time").set_value(start.time().isoformat())
+    app.text_input(key="analysis_bounds_to_time").set_value(end.time().isoformat())
     app.radio(key="scope_mode").set_value("offline")
     app.text_area(key="scope_extra_mappings").set_value("[]")
     button("Phân tích log").click().run()
@@ -69,6 +72,7 @@ def main():
     fresh = app.session_state["last_result"]
     identifier = fresh["investigation_id"]
     assert fresh["status"] == "completed" and fresh["risk"]["severity"] == "high"
+    assert fresh["name"] == "Ca trực kiểm thử" and fresh["case_code"].startswith("DT-")
     assert fresh["scope"]["host_mappings"][0]["ip"] == "192.0.2.10"
     assert [tab.label for tab in app.tabs] == ["Nhận định", "Bằng chứng", "Biện pháp", "Báo cáo"]
     print("PASS new-investigation callback, scope validation, date/time form, host mapping and completion")
@@ -128,7 +132,17 @@ def main():
     assert app.session_state["last_result"]["investigation_id"] == identifier
     print("PASS alert acknowledgment and navigation to investigation result")
 
-    app.button(key="header_new").click().run()
+    button("Phân tích lại với phạm vi này").click().run()
+    clean()
+    assert set(app.multiselect(key="scope_datasets").value) == set(fresh["dataset_ids"])
+    assert app.text_input(key="analysis_bounds_from_time").value == start.time().isoformat()
+    app.button(key="nav_troubleshoot").click().run()
+    clean()
+    assert not app.tabs and app.session_state["analysis_view"] == "list"
+    app.button(key=f"case_{identifier}").click().run()
+    clean()
+    assert app.session_state["active_job"] == identifier
+    button("Phân tích mới").click().run()
     clean()
     assert app.session_state["active_job"] is None and app.session_state["last_result"] is None
     assert not app.tabs
@@ -144,10 +158,10 @@ def main():
 
     target = Path(args.output)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps({"status": "passed", "investigation_id": identifier, "navigation_pages": 9, "result_tabs": 4,
+    target.write_text(json.dumps({"status": "passed", "investigation_id": identifier, "navigation_pages": 8, "result_tabs": 4,
                                  "checks": ["render", "navigation", "scope validation", "date/time", "host mapping", "offline execution", "finding selection", "evidence filtering", "consolidated response plan", "severity review", "alert review", "reports", "audit"],
                                  "knowledge_search": "passed", "visual_browser_check": "not covered by AppTest"}, indent=2), encoding="utf-8")
-    print("PASS nine navigation destinations, four result tabs and analyst interactions")
+    print("PASS eight navigation destinations, four result tabs and analyst interactions")
 
 
 if __name__ == "__main__":

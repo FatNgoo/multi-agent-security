@@ -8,7 +8,7 @@ from app.config import settings
 from app.common import utcnow
 from app.db.database import Base, SessionLocal
 from app.db.migrations import migrate
-from app.db.models import Investigation
+from app.db.models import Investigation, Alert
 from app.services.investigations import claim_job
 from tests.helpers import upload_case
 
@@ -69,3 +69,36 @@ def test_additive_migration_preserves_v04_records(tmp_path):
         assert conn.scalar(text("SELECT count(*) FROM schema_migrations")) == 1
         assert conn.scalar(text("SELECT total_records FROM datasets WHERE id='legacy'")) == 1
     engine.dispose()
+
+
+def test_case_identity_survives_rename_and_time_filters_match_before_paging():
+    with TestClient(app) as client:
+        scope = upload_case(client)
+        result = client.post("/api/v1/investigate", json={**scope, "name": "  Ca trực đêm  "}).json()
+        identifier = result["investigation_id"]
+        code = result["case_code"]
+        assert code.startswith("DT-") and result["name"] == "Ca trực đêm"
+        base = f"/api/v1/investigations/{identifier}"
+        new = client.post("/api/v1/investigations", json=scope).json()["investigation_id"]
+        assert client.get(f"/api/v1/investigations/{new}").json()["name"] == "WIN-LAB-01 · 2026-10-14"
+        assert client.patch(base, json={"name": "Ca đã rà soát"}).json() == {"case_code": code, "name": "Ca đã rà soát"}
+        assert client.patch(base, json={"name": "  "}).status_code == 422
+        assert client.get(base + "/report").json()["name"] == "Ca đã rà soát"
+        assert code in client.get(base + "/report", params={"format": "markdown"}).text
+        for query in (code.lower(), "Ca đã rà soát"):
+            rows = client.get("/api/v1/investigations", params={"q": query, "limit": 1})
+            assert rows.headers["X-Total-Count"] == "1" and rows.json()[0]["investigation_id"] == identifier
+
+        with SessionLocal() as db:
+            alert = db.scalar(select(Alert).where(Alert.investigation_id == identifier))
+            alert_time = alert.created_at.isoformat() + "Z"
+        window = {"start_time": alert_time, "end_time": alert_time}
+        params = {**window, "level": "high", "status": "new"}
+        row = client.get("/api/v1/alerts", params=params).json()[0]
+        assert (row["name"], row["case_code"]) == ("Ca đã rà soát", code)
+        assert client.get("/api/v1/alerts/summary", params={**window, "level": "low"}).json() == {}
+        metrics = client.get("/api/v1/metrics", params=window).json()
+        assert metrics["alerts"] == {"new": 1} and metrics["daily_alerts"] == {alert_time[:10]: 1}
+        assert metrics["investigations"] == {}
+        for path in ("datasets", "overview", "investigations", "alerts", "metrics"):
+            assert client.get(f"/api/v1/{path}", params={"start_time": alert_time}).status_code == 422

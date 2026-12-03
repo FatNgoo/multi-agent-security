@@ -7,7 +7,7 @@ from app.common import iso, utc
 from app.db.models import Alert, Dataset, Event, event_source
 
 
-def overview(db, source, hours):
+def overview(db, source, hours, window=None):
     filters = [] if source == "all" else [event_source == source]
 
     if source == "zeek_combined":
@@ -19,10 +19,13 @@ def overview(db, source, hours):
     first, last = db.execute(query(func.min(Event.timestamp), func.max(Event.timestamp))).one()
     alerts = dict(db.execute(select(Alert.severity, func.count()).group_by(Alert.severity)).all())
     data = dict(start=None, end=None, alerts=alerts, bins=[], sources={}, types=[], recent=[])
-    if last is None:
+    if last is None and window is None:
         return data
-    end = utc(last)
-    start = end - timedelta(hours=hours) if hours else utc(first)
+    if window:
+        start, end = window
+    else:
+        end = utc(last)
+        start = end - timedelta(hours=hours) if hours else utc(first)
     filters.extend([Event.timestamp >= start, Event.timestamp <= end])
     span = (end - start).total_seconds()
     step = next((s for s in (1, 5, 15, 60, 300, 900, 3600, 21600, 86400, 604800) if s * 36 >= span),

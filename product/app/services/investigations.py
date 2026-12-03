@@ -7,7 +7,7 @@ from uuid import uuid4
 from sqlalchemy import select, update, func, text
 from app.services.risk import SEVERITY_ORDER
 from app.config import settings
-from app.common import iso, utcnow, utc
+from app.common import iso, utcnow, utc, suggested_name
 from app.db.database import SessionLocal
 from app.db.models import Dataset, Investigation, Finding, Alert
 from app.schemas.investigation import InvestigationRequest
@@ -29,7 +29,7 @@ def create_job(request, owner=None):
             db.execute(text("BEGIN IMMEDIATE"))
         elif db.bind.dialect.name == "postgresql":
             db.execute(text("SELECT pg_advisory_xact_lock(72419422)"))
-        found = db.scalars(select(Dataset.id).where(Dataset.id.in_(request.dataset_ids))).all()
+        found = dict(db.execute(select(Dataset.id, Dataset.filename).where(Dataset.id.in_(request.dataset_ids))).all())
         if set(found) != set(request.dataset_ids):
             raise LookupError("Dataset not found")
         pending = db.scalar(select(func.count()).select_from(Investigation).where(Investigation.status.in_(["queued", "running"])))
@@ -41,13 +41,17 @@ def create_job(request, owner=None):
                     "max_records": settings.max_records, "max_tool_calls": settings.max_tool_calls,
                     "deadline_seconds": settings.investigation_timeout_seconds,
                     "max_agent_iterations": settings.max_agent_iterations,
+                    "max_llm_calls": settings.max_llm_calls, "max_llm_tokens": settings.max_llm_tokens,
                     "llm_timeout_seconds": settings.llm_timeout_seconds,
                     "llm_max_retries": settings.llm_max_retries,
                     "gemini_reasoning_effort": settings.gemini_reasoning_effort,
                     "max_output_tokens": settings.max_output_tokens,
                     "beacon_min_connections": settings.beacon_min_connections,
                     "beacon_max_cv": settings.beacon_max_cv}
-        db.add(Investigation(id=identifier, status="running" if owner else "queued", request=request.model_dump(mode="json"),
+        number = (db.scalar(select(func.max(Investigation.case_number))) or 0) + 1
+        scope = request.model_dump(mode="json")
+        name = request.name or suggested_name(scope, found[request.dataset_ids[0]])
+        db.add(Investigation(id=identifier, case_number=number, name=name, status="running" if owner else "queued", request=scope,
                              config_snapshot=snapshot, progress="starting" if owner else "queued", created_at=utcnow(),
                              worker_id=owner, started_at=utcnow() if owner else None,
                              lease_until=utcnow() + timedelta(seconds=settings.investigation_timeout_seconds + 60) if owner else None))
@@ -150,6 +154,7 @@ def run_claimed_job(identifier, owner):
                              confidence=confidence, status="new", detected_at=detected, created_at=created,
                              detection_to_alert_ms=latency, history=[]))
                 result["timings"].update(alert_created_at=iso(created), detection_to_alert_ms=round(latency, 3))
+            job.severity = result["risk"]["severity"]
             job.status, job.progress, job.result, job.lease_until = "completed", "completed", result, None
             for item in findings:
                 db.add(Finding(id=item["id"], investigation_id=identifier, payload=item))

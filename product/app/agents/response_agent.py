@@ -4,13 +4,13 @@ import logging
 
 from openai import OpenAI
 
-from app.agents.specialists import _compact, prioritized_events
+from app.agents.specialists import _compact, prioritized_events, prompt_sample
 from app.config import settings
 from app.schemas.domain import ResponsePlan
 from app.services.recommendations import consolidated_playbook
 from app.tools.shared import BudgetExceeded, Cancelled
 from app.rag.context import GROUNDING, prefetch, validate_refs
-from app.agents.provider_runtime import completion, decode_json, diagnostics, output_format, EvidenceReferenceError
+from app.agents.provider_runtime import completion, decode_json, diagnostics, output_format, EvidenceReferenceError, ProviderBudgetError
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +40,8 @@ def propose_response(findings, relationships, risk, tools, mode):
         if kb:
             kb.skipped("response", "budget_exhausted")
         return {**fallback, "status": "llm_budget_exhausted", "error_code": "budget_exhausted",
-                "error_message": "Đã hết ngân sách gọi AI của lượt phân tích."}
+                "error_message": f"Đã dùng {tools.llm_calls}/{settings.max_llm_calls} lượt gọi và "
+                                 f"{sum(tools.tokens.values()):,}/{settings.max_llm_tokens:,} token của cuộc điều tra."}
     tools.checkpoint()
     relevant = {ref for finding in findings for ref in finding["evidence_ids"]}
     relevant.update(ref for link in relationships[:10] for ref in link["evidence_ids"])
@@ -59,12 +60,12 @@ def propose_response(findings, relationships, risk, tools, mode):
         "verification_actions": list(dict.fromkeys(action["action"] for finding in findings
                                                    for action in finding.get("recommendations", []) if action["phase"] == "verify"))[:12],
         "relationships": relationships[:10],
-        "evidence": prioritized_events(candidates, {"findings": findings, "relationships": relationships}, "response")[:25],
+        "evidence": prompt_sample(prioritized_events(candidates, {"findings": findings, "relationships": relationships}, "response"), 6500),
     }
     context = _compact(context)
     # Bound presentation size without changing stored evidence or the detection result.
-    while len(json.dumps(context, ensure_ascii=False)) > 28000 and context["evidence"]:
-        context["evidence"].pop()
+    context["findings"] = prompt_sample(context["findings"], 4000)
+    context["relationships"] = prompt_sample(context["relationships"], 1800)
     if len(json.dumps(context, ensure_ascii=False)) > 32000:
         return {**fallback, "status": "context_limit", "error": "Phạm vi quá lớn để tổng hợp AI trong giới hạn hiện tại."}
     received = {event["evidence_id"] for event in context["evidence"]}
@@ -117,6 +118,8 @@ def propose_response(findings, relationships, risk, tools, mode):
         return {**plan.model_dump(), "source": "ai", "provider": mode, "status": "completed"}
     except (BudgetExceeded, Cancelled):
         raise
+    except ProviderBudgetError as exc:
+        return {**fallback, "status": "llm_budget_exhausted", **diagnostics(exc)}
     except Exception as exc:
         logger.warning("response_plan_failed", extra={"error_type": type(exc).__name__})
         return {**fallback, "status": "unavailable", **diagnostics(exc)}

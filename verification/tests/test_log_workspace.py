@@ -94,6 +94,11 @@ def test_overview_window_uses_event_time_and_keeps_fractional_boundaries(client)
     assert view["sources"] == {"sysmon": 2}
     assert sum(b["count"] for b in view["bins"]) == 2
     assert client.get("/api/v1/overview", params={"source": "zeek_dns"}).json()["recent"] == []
+    exact = {"start_time": "2044-04-01T16:00:00.999998+07:00", "end_time": times[0]}
+    single = client.get("/api/v1/overview", params=exact).json()
+    assert single["sources"] == {"sysmon": 1} and single["recent"][0]["record_index"] == 1
+    invalid = client.get("/api/v1/overview", params={"start_time": times[2], "end_time": times[0]})
+    assert invalid.status_code == 422
 
 @pytest.mark.parametrize("content", [b"not an event log", b"ElfFile\x00" + bytes(4100)])
 def test_invalid_evtx_atomic(client, content):

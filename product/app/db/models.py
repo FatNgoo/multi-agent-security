@@ -43,6 +43,9 @@ event_source = func.coalesce(Event.log_source, Dataset.source)
 class Investigation(Base):
     __tablename__ = "investigations"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    severity: Mapped[str | None] = mapped_column(String(20))
+    case_number: Mapped[int | None] = mapped_column(Integer)
+    name: Mapped[str | None] = mapped_column(String(160))
     status: Mapped[str] = mapped_column(String(24), index=True)
     request: Mapped[dict] = mapped_column(JSON)
     config_snapshot: Mapped[dict] = mapped_column(JSON)

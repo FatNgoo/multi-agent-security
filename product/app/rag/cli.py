@@ -3,10 +3,11 @@
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from app.config import settings
 from app.db.database import SessionLocal, init_db
-from app.rag.ingestion.publish import build, rollback
+from app.rag.ingestion.publish import build, package_bm25, rollback
 from app.rag.ingestion.sources import read_lock, registry, sync
 from app.rag.repository import active_snapshot
 from app.rag.schemas import Search
@@ -32,6 +33,7 @@ def main():
         cmd.add_argument("--mode", choices=["bm25", "hybrid"], default="bm25")
         cmd.add_argument("--dry-run", action="store_true")
     commands.add_parser("rollback").add_argument("--snapshot-id", required=True)
+    commands.add_parser("package-bm25").add_argument("--output", type=Path, required=True)
     commands.add_parser("status")
     search = commands.add_parser("search")
     search.add_argument("--query", required=True)
@@ -41,6 +43,8 @@ def main():
     args = parser.parse_args()
     if args.command == "sources":
         result = {"registry": registry(), "lock": read_lock()}
+    elif args.command == "package-bm25":
+        result = package_bm25(args.output)
     elif args.command == "sync":
         ids = args.source or [k for k, v in registry().items() if v["enabled"]]
         result = sync(ids, args.resolve, args.allow_network)

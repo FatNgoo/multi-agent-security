@@ -4,9 +4,11 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from sqlalchemy import create_engine, func, select
+from sqlalchemy.orm import sessionmaker
 
 from app.config import settings
-from app.db.database import SessionLocal
+from app.db.database import Base, SessionLocal
 from app.main import app
 from app.rag.ingestion import parsers, publish, sources
 from app.rag.repository import active_snapshot, document, pin
@@ -14,6 +16,28 @@ from app.rag.retrieval.dense import DenseIndex
 from app.rag.retrieval.lexical import fusion, tokens
 from app.rag.schemas import Filters, Link, Provenance, Search, digest
 from app.rag.service import KnowledgeService
+from app.rag import tables
+
+
+def test_shipped_starter_seeds_once_without_raw_sources(tmp_path, monkeypatch):
+    engine = create_engine("sqlite:///" + (tmp_path / "starter.db").as_posix())
+    sessions = sessionmaker(bind=engine)
+    Base.metadata.create_all(engine)
+    monkeypatch.setattr(publish, "engine", engine)
+    monkeypatch.setattr(publish, "SessionLocal", sessions)
+    monkeypatch.setattr(settings, "rag_knowledge_dir", tmp_path / "empty-volume")
+    try:
+        first = publish.build(seed_if_empty=True)
+        assert first["counts"]["sources"].keys() == {
+            name for name, src in sources.registry().items() if src["enabled"]
+        }
+        assert first["counts"]["chunks"] >= first["counts"]["documents"] > 0
+        assert publish.build(seed_if_empty=True) == {"snapshot_id": first["snapshot_id"], "reused": True}
+        with sessions() as db:
+            assert active_snapshot(db) == first["snapshot_id"]
+            assert db.scalar(select(func.count()).select_from(tables.builds)) == 1
+    finally:
+        engine.dispose()
 
 
 def with_meta(native, kind, title, body, **kw):

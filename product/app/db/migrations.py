@@ -1,5 +1,5 @@
 """Versioned additive migrations for the v0.4 SQLite/PostgreSQL schema."""
-from sqlalchemy import inspect, text, select, update
+from sqlalchemy import func, inspect, text, select, update
 
 
 def migrate(connection, metadata):
@@ -12,6 +12,7 @@ def migrate(connection, metadata):
         "(version VARCHAR(32) PRIMARY KEY, applied_at VARCHAR(40) NOT NULL)"
     ))
     additions = {
+        "investigations": {"case_number": "INTEGER", "name": "VARCHAR(160)", "severity": "VARCHAR(20)"},
         "datasets": {"sha256": "VARCHAR(64)", "metadata_json": "JSON"},
         "events": {"log_source": "VARCHAR(20)", "normalized": "JSON", "source_ip": "VARCHAR(45)",
                    "dest_ip": "VARCHAR(45)", "process_guid": "VARCHAR(128)"},
@@ -24,7 +25,25 @@ def migrate(connection, metadata):
     for table, columns in {"datasets": ["sha256"], "events": ["source_ip", "dest_ip", "process_guid"]}.items():
         for name in columns:
             connection.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{table}_{name} ON {table} ({name})"))
-    from app.common import iso, utcnow
+    from app.common import iso, suggested_name, utcnow
+    jobs, files = metadata.tables["investigations"], metadata.tables["datasets"]
+    number = connection.scalar(select(func.max(jobs.c.case_number))) or 0
+    while True:
+        legacy = connection.execute(select(jobs.c.id, jobs.c.request).where(jobs.c.case_number.is_(None))
+                                    .order_by(jobs.c.created_at, jobs.c.id).limit(500)).all()
+        if not legacy:
+            break
+        for identifier, request in legacy:
+            scope = request or {}
+            dataset_id = scope.get("dataset_id") or next(iter(scope.get("dataset_ids") or []), None)
+            filename = connection.scalar(select(files.c.filename).where(files.c.id == dataset_id)) if dataset_id else None
+            # PostgreSQL JSON operators reject escaped NULs in legacy evidence.
+            # Decode one report at a time in Python during the one-time backfill.
+            result = connection.scalar(select(jobs.c.result).where(jobs.c.id == identifier)) or {}
+            number += 1
+            connection.execute(update(jobs).where(jobs.c.id == identifier).values(
+                case_number=number, name=suggested_name(scope, filename), severity=result.get("risk", {}).get("severity")))
+    connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_investigations_case_number ON investigations (case_number)"))
     if not connection.scalar(text("SELECT version FROM schema_migrations WHERE version='0002_multisource'")):
         from app.ingestion.normalize import normalize_sysmon
         events, datasets = metadata.tables["events"], metadata.tables["datasets"]
