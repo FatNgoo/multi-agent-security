@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "sources": {
+    "local_playbook": {
+      "canonical_url": "repo:app/services/recommendations.py",
+      "fetched_at": "2026-12-01T14:21:10.739613+00:00",
+      "files": {
+        "recommendations.py": {
+          "bytes": 6161,
+          "sha256": "cf54b4e6632f7c75f75542d9ad89831cfe33a9a70e0b22e2f1a514557e4c722e"
+        }
+      },
+      "inclusion_policy": "Seven rule-specific verification entries and conditional local playbook phases",
+      "license": "Project-local use",
+      "parser": "playbook",
+      "parser_version": "reference-1",
+      "revision": "1ddd8668da3c478a1221e1a7e90401fe53582847",
+      "source_id": "local_playbook"
+    },
+    "mitre_enterprise": {
+      "canonical_url": "https://github.com/mitre-attack/attack-stix-data",
+      "fetched_at": "2026-12-01T14:21:04.024860+00:00",
+      "files": {
+        "LICENSE.txt": {
+          "bytes": 1354,
+          "sha256": "738144f7fb054722a4ef9d3367c51710341dc12fc574c6ac3a41daaaecd8bf5e"
+        },
+        "enterprise-attack/enterprise-attack.json": {
+          "bytes": 55277605,
+          "sha256": "539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5"
+        }
+      },
+      "inclusion_policy": "Windows Persistence/C2, detector candidates, parents and linked mitigations",
+      "license": "MITRE ATT&CK Terms of Use (LICENSE.txt)",
+      "parser": "attack_stix",
+      "parser_version": "reference-1",
+      "revision": "a8db2f52eb933c9c99060c123e088b3326d3a607",
+      "source_id": "mitre_enterprise"
+    },
+    "sysmon_docs": {
+      "canonical_url": "https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon",
+      "fetched_at": "2026-12-01T14:21:09.907621+00:00",
+      "files": {
+        "sysmon.html": {
+          "bytes": 66858,
+          "sha256": "a80f9ea721c56d47f535abaa0a2246fdd7834b15bc9f7137923cac5ca4c85961"
+        }
+      },
+      "inclusion_policy": "Event headings 1, 3, 11, 12, 13 and 14 and their descriptions",
+      "license": "Microsoft Learn site terms (local reference, no bundled snapshot)",
+      "parser": "sysmon_html",
+      "parser_version": "reference-1",
+      "revision": "07c3e313f3d8132488d127abcfb5eada29e8e8ad9bb51a56e9fc038c0f3e3971",
+      "source_id": "sysmon_docs"
+    },
+    "windows_artifacts": {
+      "canonical_url": "https://github.com/ForensicArtifacts/artifacts",
+      "fetched_at": "2026-12-01T14:21:09.569674+00:00",
+      "files": {
+        "LICENSE": {
+          "bytes": 11325,
+          "sha256": "cb5e8e7e5f4a3988e1063c142c60dc2df75605f4c46515e776e3aca6df976e14"
+        },
+        "artifacts/data/windows.yaml": {
+          "bytes": 171688,
+          "sha256": "70bdd01761da3ee44ee70dd710d045464d1942a7d784816f69e09379314d5d8f"
+        },
+        "artifacts/data/wmi.yaml": {
+          "bytes": 8493,
+          "sha256": "24d9f30bc016b903495bdd1ac148a5f2e1829d6c61c12ce1b0d58239cd3ec4ff"
+        }
+      },
+      "inclusion_policy": "Windows artifact definitions only, locations and dependencies as published",
+      "license": "Apache-2.0",
+      "parser": "artifact_yaml",
+      "parser_version": "reference-1",
+      "revision": "9d4ac03f3918829e20ea29fbdd4a33cac4b7a8e7",
+      "source_id": "windows_artifacts"
+    },
+    "zeek_docs": {
+      "canonical_url": "https://docs.zeek.org/en/lts/reference/logs/",
+      "fetched_at": "2026-12-01T14:25:28.214874+00:00",
+      "files": {
+        "conn-fields.html": {
+          "bytes": 256685,
+          "sha256": "fd508e344942a9626bc6b762bcd76772c0387ffea92f36572d17ed6ad76224df"
+        },
+        "conn.html": {
+          "bytes": 233708,
+          "sha256": "b7792705ca1024d2674b3a3e39b3b49a66448e5bdb80f05dc77a081614c7cf59"
+        },
+        "dns-fields.html": {
+          "bytes": 277850,
+          "sha256": "e188a4718a8ca3af999c00374d56057fce583532afcab6fac0318f25147004f5"
+        },
+        "dns.html": {
+          "bytes": 225549,
+          "sha256": "a32b949efbd2c6123afa75f1d9c3a90a87bf6cf3cf4a57e44dbf13cb2dc22bdb"
+        },
+        "http-fields.html": {
+          "bytes": 290277,
+          "sha256": "2c89ed9bea9cc7df412757f75f45b17d7d32aa8c4112b5cd91ddc44567b8e50b"
+        },
+        "http.html": {
+          "bytes": 218795,
+          "sha256": "5ed4e4b312e8b3fbaa7d4d25c01e37f84818f3493de747aa1d1a96246169faef"
+        },
+        "ssl-fields.html": {
+          "bytes": 347029,
+          "sha256": "35660a035340008d672a38ae4cfa41de4e830522174e170e8c54c9c7a3f1ece9"
+        },
+        "ssl.html": {
+          "bytes": 233198,
+          "sha256": "396bd8d60d5073b4074b1d8b8ebba673b169c1906c0fccfe34a5ce3524d966b9"
+        }
+      },
+      "inclusion_policy": "Four stream reference sections, published field vocabulary and documentation edition",
+      "license": "CC-BY-4.0 (The Zeek Project, zeek/zeek-docs LICENSE)",
+      "parser": "zeek_html",
+      "parser_version": "reference-1",
+      "revision": "8abe7ade9ef5e4d94313c4214083aba6e961cbf221826404d566535c3e3ebf7b",
+      "source_id": "zeek_docs"
+    }
+  }
+}

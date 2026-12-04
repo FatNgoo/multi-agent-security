@@ -1,0 +1,89 @@
+name: multi-agent-security-product
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.15.5@sha256:0fb8897412abc81d1c0430a899b9a81eb8328aa634e7242d1bc804c1fe8fe863
+    profiles: [rag]
+    volumes:
+      - qdrantdata:/qdrant/storage
+    restart: unless-stopped
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: security_logs
+      POSTGRES_USER: security_app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    command:
+      - sh
+      - -ec
+      - |
+        if [ -z "$${POSTGRES_PASSWORD}" ]; then
+          file=/run/db-auth/pgpass
+          if [ ! -s "$$file" ]; then
+            if [ -s "$$PGDATA/PG_VERSION" ]; then
+              echo "Restore the original db-auth volume or set the existing POSTGRES_PASSWORD." >&2
+              exit 1
+            fi
+            umask 077
+            password=$$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+            printf 'db:5432:security_logs:security_app:%s\n' "$$password" > "$$file.tmp"
+            mv "$$file.tmp" "$$file"
+          fi
+          export POSTGRES_PASSWORD=$$(cut -d: -f5 "$$file")
+        fi
+        exec docker-entrypoint.sh postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - db-auth:/run/db-auth
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U security_app -d security_logs"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+  api:
+    build:
+      context: .
+      args:
+        RAG_INSTALL_DENSE: ${RAG_INSTALL_DENSE:-0}
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DEPLOYMENT_ENVIRONMENT: product
+      RAG_ENABLED: ${RAG_ENABLED:-true}
+      RAG_MODE: ${RAG_MODE:-bm25}
+      RAG_SEED_ON_STARTUP: "true"
+      RAG_KNOWLEDGE_DIR: /app/knowledge-data
+      RAG_MODEL_CACHE: /app/model-cache
+      RAG_QDRANT_URL: http://qdrant:6333
+      OMP_NUM_THREADS: ${RAG_CPU_THREADS:-4}
+      DATABASE_URL: postgresql+psycopg://security_app@db:5432/security_logs
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
+      PGPASSFILE: /run/db-auth/pgpass
+    volumes:
+      - knowledge:/app/knowledge-data
+      - modelcache:/app/model-cache
+      - db-auth:/run/db-auth:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "127.0.0.1:8501:8501"
+    environment:
+      API_BASE_URL: http://api:8000
+    depends_on:
+      - api
+    restart: unless-stopped
+volumes:
+  pgdata:
+  db-auth:
+  knowledge:
+  modelcache:
+  qdrantdata:

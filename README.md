@@ -1,97 +1,82 @@
-# Multi-Agent Security Investigation — v0.2 Upload + Database
+# Điều tra Persistence và Command & Control từ log Sysmon và Zeek
 
-This is an incremental upgrade of v0.1, preserving LangGraph Supervisor → Persistence Agent and Gemini/DeepSeek/offline modes.
+Ứng dụng giúp người phân tích đối chiếu dấu vết trên máy Windows với lưu lượng mạng. Bạn nhập log, chọn phạm vi điều tra và lần từ một nhận định về đúng bản ghi gốc. Kết quả gồm mức ưu tiên, bằng chứng, giới hạn của nhận định và biện pháp xử lý đề xuất.
 
-## Local Windows PowerShell quick start
+Backend dùng FastAPI và LangGraph, giao diện dùng Streamlit. Chế độ **Offline** chạy bằng luật và thống kê ngay trên máy. Nếu chọn **Gemini** hoặc **DeepSeek**, backend gửi phần bằng chứng liên quan đến nhà cung cấp đã chọn và cần API key tương ứng trong `product/.env`.
 
-```powershell
-uv python install 3.12
-uv venv .venv --python 3.12
-.\.venv\Scripts\Activate.ps1
-uv pip install -r requirements.txt
-Copy-Item .env.example .env
-python -m pytest -q
-python -m uvicorn app.api.main:app --reload
-```
+## Chạy lần đầu bằng Docker
 
-Local Python uses SQLite for quick tests (`DATABASE_URL=sqlite:///./local-dev.db`). Docker Compose uses PostgreSQL by overriding that variable inside the container.
-
-## Docker Compose (PostgreSQL + FastAPI)
-
-1. Change `POSTGRES_PASSWORD` in `.env` to your own password (use letters/numbers for this demo).
-2. Stop the local Uvicorn instance with Ctrl+C.
-3. In PowerShell:
+Từ thư mục gốc của bản clone, chạy Docker Compose v2.24 trở lên.
 
 ```powershell
-docker compose up --build -d
-docker compose ps
-docker compose logs --tail=50 api
+docker compose -f product/compose.yaml up -d --build
 ```
 
-Open http://localhost:8000/docs and follow this order:
+Mở [giao diện điều tra](http://localhost:8501), chọn **Kho tri thức** và tìm **Sysmon Event ID 13**. Lần đầu API tự nạp 209 tài liệu từ 5 nguồn vào PostgreSQL. Kiểm tra mã snapshot, số tài liệu và trạng thái `lexical: ready` tại [trạng thái kho](http://localhost:8000/api/v1/knowledge/status). Docker cần mạng để tải image và dependency khi build lần đầu. Việc nạp và tra cứu bộ BM25 chạy cục bộ.
 
-1. **POST `/api/v1/logs/upload`** → Choose File → `data/fixtures/sysmon.jsonl` → Execute.
-2. Copy the returned `dataset_id`.
-3. **GET `/api/v1/datasets`** → verify the upload.
-4. **GET `/api/v1/events`** → dataset_id + host `WIN-LAB-01` + start `2026-10-14T08:00:00Z` + end `2026-10-14T09:00:00Z`.
-5. **POST `/api/v1/investigate`** with:
+Chế độ mặc định là Offline. Để dùng Gemini hoặc DeepSeek, sao chép `product/.env.example` thành `product/.env`, điền khóa của bạn rồi chạy lại lệnh Compose. Bản cài mới tạo mật khẩu riêng trong volume `db-auth`. Giữ `POSTGRES_PASSWORD` trống khi dùng mật khẩu tự sinh. Với bản cài đã dùng mật khẩu riêng, tiếp tục dùng giá trị đó. Sao lưu `db-auth` cùng `pgdata` khi di chuyển bản cài dùng mật khẩu tự sinh.
 
-```json
-{
-  "dataset_id": "PASTE_DATASET_UUID_HERE",
-  "host": "WIN-LAB-01",
-  "start_time": "2026-10-14T08:00:00Z",
-  "end_time": "2026-10-14T09:00:00Z"
-}
-```
+Lệnh `docker compose -f product/compose.yaml down` dừng ứng dụng và giữ các volume. Khi khởi động lại, API dùng snapshot đang hoạt động. [Cách đóng gói lại bộ tri thức](product/knowledge/README.md) · [Tài liệu API](http://localhost:8000/docs)
 
-Initially `AGENT_MODE=offline` gives deterministic, **not AI** results. Change `.env` to `AGENT_MODE=gemini` and set `GEMINI_API_KEY` to use Gemini tool calling. Recreate the API container to pick up changes: `docker compose up -d --force-recreate api`. Do not commit `.env`.
+## Điều tra thử với dữ liệu có sẵn
 
-## Current capabilities / limitations
+1. Vào **Nhập log**, chọn hai tệp `synthetic-sysmon.jsonl` và `synthetic-zeek_conn.jsonl` trong [thư mục mẫu](verification/logs/samples/). Giữ chế độ nhận diện nguồn tự động, kiểm tra số bản ghi rồi bấm **Lưu 2 tệp**.
+2. Chọn **Phân tích các tệp đã lưu** và chế độ **Offline**. Trong **Phạm vi và tùy chọn**, nhập host `WIN-LAB-01`, IP `192.0.2.10` và xác nhận ánh xạ. Hai giá trị này thuộc cùng thiết bị trong bộ mẫu. Giữ khoảng thời gian của các tệp rồi bấm **Phân tích log**.
+3. Đọc dấu vết ở **Nhận định**. Mở **Bằng chứng**, chọn một dòng để so bản ghi chuẩn hóa với log gốc. Xem các bước xử lý trong **Biện pháp** và tải Markdown hoặc JSON ở **Báo cáo**.
+4. Vào **Phân tích**, tìm theo tên hoặc mã (ví dụ `DT-000123`), rồi bấm **Mở**. Trong **Quản lý cuộc điều tra**, bạn có thể đổi tên hoặc phân tích lại với phạm vi cũ. Nếu kết quả đạt ngưỡng tạo cảnh báo, vào **Cảnh báo** để tiếp nhận, ghi chú và cập nhật trạng thái.
 
-- Accepts **only simplified Sysmon JSONL** records matching fields `timestamp`, `host`, `event_id`, `description`. These are test records, not raw Sysmon XML/Windows Event exports.
-- Uploaded files up to 5 MB, UTF-8, atomic import (any invalid line rejects entire file).
-- Stores dataset and normalized event rows with original JSON in PostgreSQL when running Compose.
-- Searches strictly inside selected `dataset_id`; evidence IDs are database-generated UUIDs.
-- No Zeek, XML/EVTX parsing, bulk workers, migrations, or UI yet. API only.
-- DB schema is created automatically at startup for prototype; use Alembic migrations later.
-- Treat uploaded logs as untrusted; no arbitrary command execution is exposed.
+**Tổng quan** mở **Bàn giám sát**. Bộ lọc 24 giờ mặc định tính từ sự kiện mới nhất của nguồn đã chọn, nên vẫn dùng được với log lịch sử. **Kho log** cho chọn lại tệp đã nhập. **MITRE ATT&CK** và **Kho tri thức** dùng để tra cứu tài liệu khi cần đối chiếu nhận định.
 
+## Dữ liệu và cấu trúc dự án
 
-## v0.3 Streamlit UI (Windows + Docker Desktop)
+| Đường dẫn | Nội dung |
+|---|---|
+| [product/app](product/app/) | API, bộ đọc log, các agent điều tra, truy xuất tri thức và lưu kết quả |
+| [product/frontend](product/frontend/) | Giao diện Streamlit và cấu hình hiển thị |
+| [product/knowledge](product/knowledge/) | Danh mục nguồn tri thức, phiên bản và thông tin xuất xứ |
+| [verification/logs/cases](verification/logs/cases/README.md) | Các ca mô phỏng có log và kết quả kỳ vọng để tự đối chiếu |
+| [verification](verification/README.md) | Bộ test, script đánh giá và môi trường demo riêng |
+| [docs](docs/) | Kiến trúc, hướng dẫn vận hành và báo cáo thực nghiệm |
 
-1. Copy `.env.example` to `.env`; set `POSTGRES_PASSWORD`. For real Gemini calls set `AGENT_MODE=gemini`, `GEMINI_API_KEY` and `GEMINI_MODEL`. `offline` mode is a deterministic workflow demonstration, not an AI analysis.
-2. In Windows PowerShell run `docker compose up --build -d`.
-3. Open **http://localhost:8501** for the Streamlit UI and **http://localhost:8000/docs** for FastAPI Swagger.
-4. On **Upload & Datasets**, upload `data/fixtures/sysmon.jsonl`. On **AI Investigation**, choose that dataset, enter host `WIN-LAB-01`, set start 2026-10-14 08:00 UTC and end 2026-10-14 09:00 UTC; run investigation. On **Evidence & Results**, inspect the log evidence and tool trace.
-5. Run `docker compose ps` and `docker compose logs --tail=100 frontend api` for diagnostics.
+Các log mô phỏng đi kèm đủ để chạy ví dụ trên. Với các thí nghiệm mở rộng, đặt bộ EVTX tải riêng trong `testcase/`, hoặc chuẩn bị dữ liệu OTRF trong `testcase/apt29/`. Kết quả thử nghiệm và các phần Sysmon được tạo trên máy trong `verification/artifacts/`. Xem [hướng dẫn EVTX](docs/TESTCASE_WINDOWS.md) và [cách chuẩn bị APT29 theo ngày](docs/APT29_COMPOUND.md).
 
-The UI calls the FastAPI backend from inside Docker (`http://api:8000`). No database credentials or Gemini API key are sent to the browser. The UI supports the existing v0.2 APIs and the Sysmon JSONL fixture schema; EVTX/XML and Zeek are not implemented yet.
+## Kiểm thử offline
 
-To run the frontend without Docker, install `uv pip install -r frontend/requirements.txt`, start the backend separately and run `python -m streamlit run frontend/app.py` with `API_BASE_URL=http://localhost:8000` (default).
-
-
-## v0.4: Native Sysmon Windows Event XML support
-
-This upgrade adds Python `defusedxml` parsing + normalization for **Sysmon Windows Event XML** exports (`<Event>` or a collection `<Events>...</Events>`). It preserves v0.3's JSONL ingest, PostgreSQL models, Evidence IDs, API routes, Gemini/DeepSeek/offline modes, LangGraph and Streamlit UI. `.evtx` binary and Zeek logs remain unsupported.
-
-### Upgrade an existing v0.3 instance without losing datasets
-
-1. Back up your project and `.env`. Unzip v0.4 into a **new project directory**, then copy your existing `.env` to it. You may instead copy modified code files into your existing repository.
-2. In Windows PowerShell at the project root, run `docker compose up --build -d` (reuses the existing named PostgreSQL volume if Compose project name stays `multi-agent-security`). **Do not run `docker compose down -v`**; it deletes database volumes.
-3. Open `http://localhost:8501` → **Upload & Datasets** → upload `data/fixtures/sysmon-event-viewer.xml` or Windows Sysmon XML export. The UI sends it to `/api/v1/logs/upload` and receives `dataset_id` and imported count.
-4. Select the uploaded dataset and `WIN-LAB-01`, UTC start `2026-10-14T08:00:00Z` and end `2026-10-14T09:00:00Z` → Run Investigation → Evidence & Results.
-5. For tests: `uv pip install -r requirements.txt`; `python -m pytest -q tests/test_sysmon_xml.py tests/test_xml_upload_api.py`.
-
-### Notes on exported XML
-
-- Supported XML: Windows Event XML schema with `System/Provider Name=Microsoft-Windows-Sysmon`, `EventID`, `TimeCreated SystemTime`, `Computer`, plus `EventData/Data Name` attributes. Exported XML must be **well-formed**; some Event Viewer copy/paste workflows put several `<Event>` elements next to each other without a root. Wrap these in `<Events>...</Events>` or export a single event. In Windows, use PowerShell to create a collection:
+Từ thư mục gốc, dùng Python 3.12 để tạo môi trường thử nghiệm:
 
 ```powershell
-$events = Get-WinEvent -LogName 'Microsoft-Windows-Sysmon/Operational' -MaxEvents 100
-$xml = '<Events>' + (($events | ForEach-Object { $_.ToXml() }) -join '') + '</Events>'
-[System.IO.File]::WriteAllText("$PWD\sysmon-export.xml", $xml, [System.Text.UTF8Encoding]::new($false))
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r verification/requirements.txt
+.\.venv\Scripts\python.exe -m pytest -c verification/pytest.ini -q verification/tests
 ```
 
-- Keep the originals as evidence. Parsed data is stored in `events.raw` as structured original fields, **not byte-for-byte original XML**. XML entity expansion/DTD is rejected by `defusedxml`. Only upload trusted authorized lab data; the prototype uses a 5 MB upload limit.
-- An Event ID is not itself a maliciousness verdict; the Agent must evaluate context and evidence.
+Các bài test mặc định dùng SQLite tạm. Bài đọc EVTX tải ngoài và bài tích hợp mô hình embedding thật sẽ được bỏ qua khi thiếu dữ liệu hoặc cấu hình tương ứng. Để chạy demo qua HTTP, dùng stack kiểm thử riêng ở cổng **18000** (API) và **18501** (giao diện). [Hướng dẫn kiểm thử, seed demo và đánh giá](verification/README.md)
+
+<details>
+<summary>Chạy ứng dụng bằng Python và SQLite</summary>
+
+Sau khi cài môi trường Python như trên, mở hai cửa sổ PowerShell từ thư mục gốc. Chạy API trong cửa sổ thứ nhất:
+
+```powershell
+Set-Location product
+$env:DATABASE_URL = 'sqlite:///./local-dev.db'
+$env:AGENT_MODE = 'offline'
+..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Chạy giao diện trong cửa sổ thứ hai:
+
+```powershell
+Set-Location product/frontend
+$env:API_BASE_URL = 'http://127.0.0.1:8000'
+..\..\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 8501
+```
+
+</details>
+
+## Tài liệu kỹ thuật
+
+- [Kiến trúc hệ thống](docs/ARCHITECTURE.md) và [sổ tay kỹ thuật đồ án](docs/SO_TAY_KY_THUAT_TOAN_BO_DO_AN.md)
+- [Cách đối chiếu log Sysmon và Zeek](docs/DOI_CHIEU_LOG.md)
+- [Phương pháp và giới hạn đánh giá](docs/EVALUATION.md)
+- [Vận hành kho RAG](docs/RAG_RUNBOOK.md) và [kết quả đánh giá truy xuất](docs/RAG_EVALUATION.md)

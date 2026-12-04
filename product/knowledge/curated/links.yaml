@@ -1,0 +1,5 @@
+# Candidate mappings already present in app/tools/detection.py; kept outside upstream metadata.
+- {from_id: "local_playbook:run_key", to_id: "mitre_enterprise:T1547.001", relation_type: detector_candidate, mapping_status: candidate, source_reference: "app/tools/detection.py#persistence_findings", rationale: "Run key rule candidate"}
+- {from_id: "local_playbook:startup", to_id: "mitre_enterprise:T1547.001", relation_type: detector_candidate, mapping_status: candidate, source_reference: "app/tools/detection.py#persistence_findings", rationale: "Startup folder rule candidate"}
+- {from_id: "local_playbook:scheduled_task", to_id: "mitre_enterprise:T1053.005", relation_type: detector_candidate, mapping_status: candidate, source_reference: "app/tools/detection.py#persistence_findings", rationale: "Task rule candidate"}
+- {from_id: "local_playbook:service", to_id: "mitre_enterprise:T1543.003", relation_type: detector_candidate, mapping_status: candidate, source_reference: "app/tools/detection.py#persistence_findings", rationale: "Service rule candidate"}
