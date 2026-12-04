@@ -36,7 +36,7 @@ def main():
         assert not app.error, [e.value for e in app.error]
 
     # Exercise real callbacks and validation rather than only rendering pages.
-    assert app.title[0].value == "Bàn giám sát"
+    assert app.title[0].value == "Dashboard giám sát"
     app.button(key="nav_upload_file").click().run()
     clean()
     app.button(key="nav_troubleshoot").click().run()
@@ -115,13 +115,12 @@ def main():
     print("PASS consolidated response plan, severity review, refreshed result, reports and audit")
 
     app.button(key="nav_inbox").click().run()
-    selector = app.radio(key="inbox_selection")
     alert = next(a for a in requests.get(f"{args.api_url}/api/v1/alerts", timeout=10).json()
                  if a["investigation_id"] == identifier)
-    selector.set_value(alert["alert_id"]).run()
-    assert app.radio(key="inbox_selection").value == alert["alert_id"]
-    field(app.selectbox, "Chuyển trạng thái").set_value("acknowledged")
-    field(app.text_area, "Ghi chú xử lý cảnh báo").set_value("Synthetic UI verification: alert acknowledged.")
+    app.text_input(key="alert_query").set_value(alert["case_code"]).run()
+    app.button(key=f"inspect_{alert['alert_id']}").click().run()
+    field(app.selectbox, "Trạng thái xử lý").set_value("acknowledged")
+    field(app.text_area, "Ghi chú xử lý").set_value("Synthetic UI verification: alert acknowledged.")
     button("Lưu trạng thái").click().run()
     clean()
     alerts = requests.get(f"{args.api_url}/api/v1/alerts", timeout=10).json()

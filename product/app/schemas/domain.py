@@ -70,3 +70,9 @@ class ReviewUpdate(BaseModel):
     recommendation_status: Literal["pending", "in_progress", "completed", "skipped"] | None = None
     note: str = Field(min_length=1, max_length=1000)
     actor: str = Field(default="local analyst", min_length=1, max_length=100)
+
+
+class CaseRiskReview(BaseModel):
+    severity: Severity | None
+    confidence: Confidence
+    note: str = Field(min_length=1, max_length=1000, pattern=r"\S")
